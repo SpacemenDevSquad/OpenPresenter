@@ -16,6 +16,7 @@ mod history;
 mod library;
 mod macros;
 pub(crate) mod media;
+pub(crate) mod mirroring;
 pub(crate) mod networking;
 pub(crate) mod output;
 pub(crate) mod overlays;
@@ -113,6 +114,9 @@ pub struct Controller {
     conversions: crate::controller::media::videos::converting::Conversions,
     /// The network server and the remotes connected to it (ADR-0023).
     network: networking::NetworkState,
+    /// Other OpenPresenters editing this one's playlist, or the one this
+    /// mirrors (ADR-0024).
+    mirroring: mirroring::MirroringState,
     /// Bible translations: the list offered and the downloads (ADR-0022).
     scripture: crate::controller::media::scripture::Scripture,
     /// The Bible Verses dialog while it is open (ADR-0022).
@@ -240,6 +244,7 @@ impl Controller {
             display_screens: Vec::new(),
             conversions: crate::controller::media::videos::converting::Conversions::default(),
             network: networking::NetworkState::default(),
+            mirroring: mirroring::MirroringState::default(),
             scripture: crate::controller::media::scripture::Scripture::default(),
             verses: library::verses::dialog::VersesDialog::default(),
             playback: None,

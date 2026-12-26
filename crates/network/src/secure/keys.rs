@@ -79,5 +79,5 @@ impl KeyType for Length {
 }
 
 #[cfg(test)]
-#[path = "../../../tests/unit/remote/secure/keys.rs"]
+#[path = "../../tests/unit/secure/keys.rs"]
 mod tests;

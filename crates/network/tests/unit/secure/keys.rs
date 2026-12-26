@@ -18,7 +18,7 @@ fn the_keys_and_code_depend_on_the_whole_exchange() {
 #[test]
 fn the_keys_match_the_web_remotes() {
     let keys = derive(&[7; 32], &transcript(&[1; 32], &[2; 32], &[3; 32]));
-    let hex = crate::remote::secure::to_hex;
+    let hex = crate::secure::to_hex;
     assert_eq!(
         hex(&keys.to_server),
         "aaeb5e8e8e5b1ec19b1f401f3ac75559256193776b4421824a31416b683c17d4"
@@ -28,7 +28,7 @@ fn the_keys_match_the_web_remotes() {
         "8a1044e05275e772669549e0e401f9ef222c4cd7b6ec3361d4aac61ebcf4d290"
     );
     assert_eq!(keys.code, "397289");
-    let mut device = crate::remote::secure::Channel::new(&keys.to_server, &keys.to_client);
+    let mut device = crate::secure::Channel::new(&keys.to_server, &keys.to_client);
     assert_eq!(
         hex(&device.seal(br#"{"type":"next"}"#)),
         "ff88db2e6ba2722d881082104db9249579ed6be639530646512ff95848d5d8"

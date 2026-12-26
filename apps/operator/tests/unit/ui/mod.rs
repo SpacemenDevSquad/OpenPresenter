@@ -24,6 +24,7 @@ mod macros;
 mod maintenance;
 mod menu_bar;
 mod message;
+mod mirroring;
 mod network;
 mod pop_out;
 mod prop_transition;

@@ -1,0 +1,88 @@
+// Connection → Mirror OpenPresenter Instance… (ADR-0024): the master's
+// address, then the pairing code to compare and, if it asks, the
+// password.
+
+import { ThemeButton } from "../controls/buttons.slint";
+import { TextField } from "../controls/text_field.slint";
+import { Dialog, DialogText, DialogTitle } from "../dialogs/dialog.slint";
+import { Theme } from "../theme/theme.slint";
+
+export global Mirroring {
+    // This OpenPresenter mirrors another: what a mirror may not use is
+    // hidden.
+    in property <bool> joined;
+    in property <bool> dialog-open;
+    // The master's address and port, as typed.
+    in-out property <string> host;
+    in-out property <string> port;
+    // Connecting or pairing: the fields wait.
+    in property <bool> busy;
+    // What is happening, or what went wrong.
+    in property <string> status;
+    // While pairing: the code ("123-456") to compare with the master's,
+    // and whether it asks for a password.
+    in property <string> code;
+    in property <bool> needs-password;
+    in-out property <string> password;
+    callback open-dialog();
+    callback connect(string, string);
+    callback pair(string);
+    callback cancel();
+    callback stop();
+}
+
+// The dialog.
+export component MirrorDialog inherits Dialog {
+    DialogTitle { text: "Mirror OpenPresenter"; }
+    HorizontalLayout {
+        spacing: 10px;
+        TextField {
+            horizontal-stretch: 1;
+            placeholder-text: "Address";
+            enabled: !Mirroring.busy && Mirroring.code == "";
+            text <=> Mirroring.host;
+            accepted => { Mirroring.connect(Mirroring.host, Mirroring.port); }
+        }
+        TextField {
+            width: 80px;
+            placeholder-text: "Port";
+            enabled: !Mirroring.busy && Mirroring.code == "";
+            text <=> Mirroring.port;
+            accepted => { Mirroring.connect(Mirroring.host, Mirroring.port); }
+        }
+    }
+    if Mirroring.code != "": Text {
+        text: Mirroring.code;
+        font-size: 28px;
+        font-weight: 600;
+        color: Theme.ok;
+        horizontal-alignment: center;
+    }
+    if Mirroring.code != "" && Mirroring.needs-password: TextField {
+        placeholder-text: "Password";
+        input-type: password;
+        text <=> Mirroring.password;
+        accepted => { Mirroring.pair(Mirroring.password); }
+    }
+    if Mirroring.status != "": DialogText { text: Mirroring.status; }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: end;
+        ThemeButton {
+            text: "Cancel";
+            clicked => { Mirroring.cancel(); }
+        }
+        if Mirroring.code == "": ThemeButton {
+            text: "Connect";
+            primary: true;
+            enabled: !Mirroring.busy && Mirroring.host != "";
+            clicked => { Mirroring.connect(Mirroring.host, Mirroring.port); }
+        }
+        if Mirroring.code != "": ThemeButton {
+            text: "Pair";
+            primary: true;
+            enabled: !Mirroring.busy;
+            clicked => { Mirroring.pair(Mirroring.password); }
+        }
+    }
+}

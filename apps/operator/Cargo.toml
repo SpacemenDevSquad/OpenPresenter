@@ -27,8 +27,10 @@ media.workspace = true
 database.workspace = true
 slide-render.workspace = true
 macros.workspace = true
-# The playlist as the web remote's renderer reads it (ADR-0023).
+# The playlist as the web remote's renderer reads it (ADR-0023), and what
+# the master's and mirrors' operators say to each other (ADR-0024).
 postcard.workspace = true
+serde.workspace = true
 # `unstable-winit-030`: files dropped on the window (ADR-0006).
 # `unstable-fontique-012`: the bundled fonts for the font picker, from the
 # shared fonts folder instead of a second copy (ADR-0002).

@@ -115,6 +115,7 @@ impl Controller {
             Ok(server) => {
                 self.network.server = Some(server);
                 self.send_theme_to_remotes();
+                self.send_mirroring_to_server();
             }
             Err(error) => self.network_failed(&port_problem(&error)),
         }
@@ -138,6 +139,7 @@ impl Controller {
         self.network.playlist_id = None;
         self.network.playlist_generation += 1;
         self.show_remote_devices();
+        self.mirrors_gone();
     }
 
     /// Stops `server` on a thread of its own: it waits for its connections.

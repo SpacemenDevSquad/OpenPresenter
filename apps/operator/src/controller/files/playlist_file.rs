@@ -38,6 +38,9 @@ impl Controller {
 
     /// File → New.
     pub fn file_new(&mut self) {
+        if self.is_mirror() {
+            return;
+        }
         self.confirm_discard(|controller, go_on| {
             if go_on {
                 controller.new_presentation();
@@ -54,6 +57,9 @@ impl Controller {
 
     /// File → Open….
     pub fn file_open(&mut self) {
+        if self.is_mirror() {
+            return;
+        }
         self.confirm_discard(|controller, go_on| {
             if go_on {
                 controller.choose_and_open();
@@ -76,6 +82,9 @@ impl Controller {
     }
 
     pub(crate) fn open_path(&mut self, path: &Path) {
+        if self.is_mirror() {
+            return;
+        }
         if path.extension().is_some_and(|extension| {
             extension.eq_ignore_ascii_case(presentation_file::BUNDLE_EXTENSION)
         }) {
@@ -103,6 +112,11 @@ impl Controller {
 
     /// File → Save. Returns false if nothing was saved.
     pub fn file_save(&mut self) -> bool {
+        // A mirror's playlist is its master's (ADR-0024).
+        if self.is_mirror() {
+            self.save_on_master();
+            return true;
+        }
         match self.file.clone() {
             Some(path) => self.save_to(&path),
             None => self.file_save_as(),
@@ -111,6 +125,9 @@ impl Controller {
 
     /// File → Save As…. Returns false if nothing was saved.
     pub fn file_save_as(&mut self) -> bool {
+        if self.is_mirror() {
+            return false;
+        }
         let default_name = self
             .file
             .as_ref()
@@ -159,6 +176,7 @@ impl Controller {
                 self.unsaved = false;
                 let saved = self.presentation.clone();
                 self.playlist_saved_for_remotes(path, &saved);
+                self.mirroring_saved();
                 if renamed {
                     // A new file: it joins the recent files (ADR-0004).
                     self.remember_recent(path);

@@ -1,0 +1,49 @@
+// The dialogs over the window. Only one of them is open at a time.
+
+import { CategoryDialog, ChooseCategory } from "../dialogs/category.slint";
+import { AreYouSure, ConfirmDialog } from "../dialogs/confirm.slint";
+import { MessageDialog, MessageOverlay } from "../dialogs/message.slint";
+import { ConflictDialog, SameTitle } from "../dialogs/conflict.slint";
+import { NameDialog, TypeName } from "../dialogs/name.slint";
+import { ChooseMedia, MediaDialog } from "../dialogs/stored_media.slint";
+import { TranslationDialog, TranslationDialogView } from "../settings/translation_dialog.slint";
+import { BibleVerses, VersesDialogView } from "../library/verses_dialog.slint";
+import { ProgressDialog, ShowProgress } from "../dialogs/progress.slint";
+import { ChooseBackup, RestoreDialog } from "../dialogs/restore.slint";
+import { ChooseTheme, ThemeDialog } from "../dialogs/theme.slint";
+import { UpdateDialog, UpdateNotice } from "../dialogs/update.slint";
+import { AddDisplayDialog, EditDisplayDialog, KeepDisplayDialog } from "../displays/dialogs.slint";
+import { Displays } from "../displays/displays.slint";
+import { Files } from "../files/files.slint";
+import { ImportingNotice } from "../files/importing.slint";
+import { AddSong, ChooseImport, PasteLyrics } from "../library/adding.slint";
+import { MirrorDialog, Mirroring } from "../mirroring/connect.slint";
+import { SlideSizes } from "../settings/slide_sizes.slint";
+import { NewRatioDialog } from "../settings/new_ratio_dialog.slint";
+import { QuickTimers } from "../show/timers.slint";
+import { TimerDialog } from "../show/timer_dialog.slint";
+
+export component OpenDialogs inherits Rectangle {
+    if Displays.add-dialog-open: AddDisplayDialog {}
+    if Displays.edit-label != "": EditDisplayDialog {}
+    if Displays.trial-display != "": KeepDisplayDialog {}
+    if AddSong.import-open: ChooseImport {}
+    if AddSong.paste-open: PasteLyrics {}
+    if CategoryDialog.open: ChooseCategory {}
+    if Files.importing: ImportingNotice {}
+    if ThemeDialog.open: ChooseTheme {}
+    if ConflictDialog.open: SameTitle {}
+    if UpdateDialog.open: UpdateNotice {}
+    if ConfirmDialog.open: AreYouSure {}
+    if NameDialog.open: TypeName {}
+    if QuickTimers.dialog-open: TimerDialog {}
+    if SlideSizes.dialog-open: NewRatioDialog {}
+    if RestoreDialog.open: ChooseBackup {}
+    if MediaDialog.open: ChooseMedia {}
+    if TranslationDialog.open: TranslationDialogView {}
+    if BibleVerses.open: VersesDialogView {}
+    if ProgressDialog.open: ShowProgress {}
+    if Mirroring.dialog-open: MirrorDialog {}
+    // Over every other dialog: it may be about one of them.
+    if MessageDialog.open: MessageOverlay {}
+}

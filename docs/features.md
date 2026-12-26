@@ -166,7 +166,7 @@ The network server and the remote's side of OpenPresenter are built; the remote'
 | ⬜ | Stage display (current/next slide, clock) in any browser |
 | ⬜ | Bitfocus Companion / Stream Deck support |
 | ⬜ | MIDI / OSC control input |
-| ⬜ | Mirroring: OpenPresenter on several computers connected over the local network, so someone can edit from another device while the show runs (no cloud) |
+| 🚧 | Mirroring (ADR-0024): another OpenPresenter edits the master's playlist live over the local network (no cloud). Done: Settings → Connections → Mirroring (switch, new mirrors, password, paired mirrors, your name and color); Connection → Mirror OpenPresenter Instance… pairs with a code over the encrypted channel; every edit reaches the others within a moment, element by element, pictures, sounds and fonts included; clicks and Next, Previous, Clear and Black on a mirror go live on the master; undo takes back only your own edits; Save saves on the master; the mirror's own playlist comes back after. To do: who is editing where (colors and initials), locking selected elements, the master's quick menu on a mirror, hiding the library, Overlays and Macros on a mirror, videos |
 | ⬜ | Wireless displays: any device as an output screen, in a web browser or a native app, over the local network |
 | ⬜ | Screen sharing from a computer: another Mac, Windows or Linux computer shares its screen with OpenPresenter, to show it on the displays |
 | ⬜ | Screen sharing from a phone or tablet: the same, from iPhone, iPad and Android |

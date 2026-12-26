@@ -99,7 +99,7 @@ pub(crate) fn may_stay(state: &PairingState, secret: &str) -> Result<(), Refusal
 pub(crate) fn new_secret() -> Result<String, getrandom::Error> {
     let mut bytes = [0u8; 32];
     getrandom::fill(&mut bytes)?;
-    Ok(crate::remote::secure::to_hex(&bytes))
+    Ok(crate::secure::to_hex(&bytes))
 }
 
 /// The name a device gave, or one typed in OpenPresenter: plain text of at

@@ -71,5 +71,5 @@ impl Channel {
 }
 
 #[cfg(test)]
-#[path = "../../../tests/unit/remote/secure/channel.rs"]
+#[path = "../../tests/unit/secure/channel.rs"]
 mod tests;

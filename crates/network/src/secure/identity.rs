@@ -74,5 +74,5 @@ impl fmt::Debug for Identity {
 }
 
 #[cfg(test)]
-#[path = "../../../tests/unit/remote/secure/identity.rs"]
+#[path = "../../tests/unit/secure/identity.rs"]
 mod tests;

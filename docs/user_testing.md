@@ -373,6 +373,27 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | An older remote or OpenPresenter (different data): "Update OpenPresenter or the Web Remote to see slides", and the buttons still work | | | |
 | Safari 14 or Chrome 90: "Slides can't show in this browser", and the buttons still work | | | |
 
+## Mirroring
+
+Two computers on one network, the same build on both: the master with Networking and Mirroring on, the mirror connecting to it.
+
+| Test | macOS | Windows | Linux |
+|---|---|---|---|
+| Settings → Connections shows Mirroring between Networking and Remote Controller; the sidebar's Mirroring link scrolls to it | | | |
+| Your name starts as the computer's name; a color is picked; clicking another swatch rings it | | | |
+| Connection → Mirror OpenPresenter Instance…: the master's address and 8543; Connect shows a code that matches the master's green PAIRING: code; with a password required, a wrong one says so, the right one pairs | | | |
+| The mirror gets the master's playlist, its title the master's file name; the mirror's displays go blank | | | |
+| Editing a slide's text, moving an element or adding a slide on either computer shows on the other within a moment, pictures included | | | |
+| Both edit different elements of one slide at once: both edits stay | | | |
+| The mirror's selection and open slide stay put while the master adds or moves slides | | | |
+| Clicking a slide, Next, Previous, Clear and Black on the mirror go live on the master; the mirror shows what is live | | | |
+| Undo on either computer takes back only its own edit | | | |
+| File → Save on the mirror saves the master's file; New, Open and Save As do nothing on the mirror | | | |
+| Connection → Stop Mirroring brings the mirror's own playlist back as it was, unsaved changes too | | | |
+| Turning Mirroring or networking off on the master ends it; the mirror says Mirroring ended and gets its own playlist back | | | |
+| Connecting again later signs in without pairing; Remove on the master makes it pair again | | | |
+| A different version on either side is refused with "It runs another version of OpenPresenter." | | | |
+
 ## Reference hardware
 
 Potato macOS: a ~2015 Intel Mac with macOS 10.15. Potato Windows: a ~2015 Intel laptop with integrated graphics, 8 GB and Windows 10.

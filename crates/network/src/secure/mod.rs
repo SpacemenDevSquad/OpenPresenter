@@ -12,6 +12,7 @@
 mod channel;
 mod handshake;
 mod identity;
+pub(crate) mod joining;
 pub(crate) mod keys;
 
 pub(crate) use channel::Channel;
@@ -38,5 +39,5 @@ pub(crate) fn from_hex(text: &str) -> Option<Vec<u8>> {
 }
 
 #[cfg(test)]
-#[path = "../../../tests/unit/remote/secure/hex.rs"]
+#[path = "../../tests/unit/secure/hex.rs"]
 mod tests;

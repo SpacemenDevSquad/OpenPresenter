@@ -1,0 +1,133 @@
+// Settings → Connections → Mirroring (ADR-0024): other OpenPresenters
+// editing this one's playlist, paired once (with a password, if
+// required), and the name and color this one's person shows to others.
+
+import { CheckBox } from "../controls/check_box.slint";
+import { TextField } from "../controls/text_field.slint";
+import { Theme } from "../theme/theme.slint";
+import { DeviceList } from "device_list.slint";
+import { RemoteDeviceRow } from "network.slint";
+
+export global MirroringSettings {
+    in-out property <bool> allowed;
+    in-out property <bool> allow-new;
+    in-out property <bool> require-password;
+    in-out property <string> password;
+    // This person's name and highlight color, and the colors to pick
+    // from.
+    in-out property <string> your-name;
+    in property <color> your-color;
+    in property <[color]> palette;
+    // Mirrors pairing now, then paired (`id` is their place in the list).
+    in property <[RemoteDeviceRow]> devices;
+    callback set-allowed(bool);
+    callback set-allow-new(bool);
+    callback set-require-password(bool);
+    callback set-password(string);
+    callback set-your-name(string);
+    callback set-your-color(color);
+    callback remove-device(int);
+    callback stop-pairing(int);
+    callback shown();
+}
+
+// A label and what it names, in a row.
+component Labeled inherits HorizontalLayout {
+    in property <string> label;
+    spacing: 12px;
+    alignment: start;
+    Text {
+        text: root.label;
+        color: Theme.text;
+        vertical-alignment: center;
+        width: 120px;
+    }
+    @children
+}
+
+// The section.
+export component MirroringOptions inherits VerticalLayout {
+    padding: 22px;
+    spacing: 10px;
+    alignment: start;
+    init => { MirroringSettings.shown(); }
+    Text {
+        text: "Mirroring";
+        font-size: 18px;
+        font-weight: 600;
+        color: Theme.text;
+    }
+    Text {
+        text: "Networking must be on for this to work.";
+        color: Theme.muted-text;
+    }
+    Labeled {
+        label: "Your name";
+        TextField {
+            width: 240px;
+            text <=> MirroringSettings.your-name;
+            accepted(text) => { MirroringSettings.set-your-name(text); }
+            changed has-focus => {
+                if !self.has-focus {
+                    MirroringSettings.set-your-name(self.text);
+                }
+            }
+        }
+    }
+    Labeled {
+        label: "Your color";
+        for swatch in MirroringSettings.palette: Rectangle {
+            width: 24px;
+            height: 24px;
+            border-radius: 12px;
+            background: swatch;
+            border-width: swatch == MirroringSettings.your-color ? 3px : 0px;
+            border-color: Theme.text;
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { MirroringSettings.set-your-color(swatch); }
+            }
+        }
+    }
+    CheckBox {
+        text: "Allow mirroring";
+        checked <=> MirroringSettings.allowed;
+        toggled => { MirroringSettings.set-allowed(self.checked); }
+    }
+    CheckBox {
+        text: "Allow new mirrors";
+        checked <=> MirroringSettings.allow-new;
+        toggled => { MirroringSettings.set-allow-new(self.checked); }
+    }
+    CheckBox {
+        text: "Require password for new mirrors";
+        enabled: MirroringSettings.allow-new;
+        checked <=> MirroringSettings.require-password;
+        toggled => { MirroringSettings.set-require-password(self.checked); }
+    }
+    if MirroringSettings.require-password: Labeled {
+        label: "Password";
+        TextField {
+            width: 240px;
+            enabled: MirroringSettings.allow-new;
+            text <=> MirroringSettings.password;
+            accepted(text) => { MirroringSettings.set-password(text); }
+            changed has-focus => {
+                if !self.has-focus {
+                    MirroringSettings.set-password(self.text);
+                }
+            }
+        }
+    }
+    Text {
+        text: "Mirrors";
+        font-weight: 600;
+        color: Theme.text;
+    }
+    DeviceList {
+        devices: MirroringSettings.devices;
+        empty-text: "No mirrors paired";
+        remove(index) => { MirroringSettings.remove-device(index); }
+        stop-pairing(connection) => { MirroringSettings.stop-pairing(connection); }
+    }
+}

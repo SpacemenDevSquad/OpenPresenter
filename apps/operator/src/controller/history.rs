@@ -59,6 +59,13 @@ impl<T: Clone + PartialEq> History<T> {
         Some(previous)
     }
 
+    /// Changes every state kept, the current one included: someone else's
+    /// change (ADR-0024), which undo and redo keep.
+    pub(crate) fn change_every_state(&mut self, change: impl Fn(&mut T)) {
+        change(&mut self.committed);
+        self.undo.iter_mut().chain(&mut self.redo).for_each(change);
+    }
+
     /// The state the last undo went back from, if any.
     pub(crate) fn redo(&mut self, current: &T) -> Option<T> {
         if *current != self.committed {

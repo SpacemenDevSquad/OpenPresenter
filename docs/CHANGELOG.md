@@ -6,6 +6,10 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 ## [Unreleased]
 
+### Added
+
+- **Mirroring (in progress):** another OpenPresenter on the network can mirror this one (Connection → Mirror OpenPresenter Instance…), pairing with a code and a password like a remote, and edit its playlist live: every edit shows on both within a moment, slide clicks on the mirror go live on the master, and undo takes back only your own edits. Turn it on in Settings → Connections → Mirroring, where you also set your name and color.
+
 ## [0.15.0-alpha] — 2026-12-26 — Remote control, Bible verses and transitions (pre-release)
 
 ### Added

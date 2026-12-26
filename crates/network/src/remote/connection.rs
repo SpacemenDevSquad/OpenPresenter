@@ -4,11 +4,11 @@
 use super::controls::{ControlState, Sent};
 use super::messages::{Reply, Request};
 use super::playlist::{self, PlaylistOffer};
-use super::secure::{Channel, Secured, handshake};
 use crate::Event;
 use crate::pairing::PairingState;
 use crate::pairing::Refusal;
 use crate::pairing::{clean_name, may_pair, may_start_pairing, may_stay, new_secret};
+use crate::secure::{Channel, Secured, handshake};
 use crate::server::Shared;
 use axum::extract::ws::{Message, WebSocket};
 use std::sync::Arc;

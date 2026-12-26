@@ -1,0 +1,171 @@
+//! A mirror following its master (ADR-0024): its own playlist is set
+//! aside for the master's, what it does live goes to the master, and when
+//! mirroring ends its own playlist comes back as it was.
+
+use super::wire::{Tags, ToMaster, ToMirror};
+use crate::controller::{Controller, with_controller_later};
+use crate::ui;
+use model::Presentation;
+use protocol::Command;
+use slint::ComponentHandle;
+use std::path::PathBuf;
+
+/// This OpenPresenter's own playlist while it mirrors another.
+pub(crate) struct SetAside {
+    file: Option<PathBuf>,
+    presentation: Presentation,
+    unsaved: bool,
+    import_name: Option<String>,
+}
+
+impl Controller {
+    /// The master's operator said something.
+    pub(super) fn master_said(&mut self, message: ToMirror) {
+        match message {
+            ToMirror::Welcome {
+                you,
+                name,
+                mut playlist,
+                tags,
+                media,
+                live,
+            } => self.welcomed(you, name, &mut playlist, &tags, media, live),
+            ToMirror::Change { change, media } => {
+                if self.is_mirror() {
+                    self.apply_others_change(&change, media);
+                    // The master keeps it unsaved, not the mirror.
+                    self.unsaved = false;
+                    self.show_title();
+                }
+            }
+            ToMirror::Live(live) => {
+                self.live = live;
+                self.show_live();
+            }
+            ToMirror::People(people) => {
+                if let Some(joined) = &mut self.mirroring.joined {
+                    joined.people = people;
+                }
+            }
+            ToMirror::Saved(name) => {
+                self.import_name = Some(name);
+                self.show_title();
+            }
+        }
+    }
+
+    /// The master's playlist arrived: it replaces this one's until
+    /// mirroring ends.
+    fn welcomed(
+        &mut self,
+        you: u64,
+        name: String,
+        playlist: &mut Presentation,
+        tags: &Tags,
+        media: super::wire::Media,
+        live: protocol::LiveState,
+    ) {
+        let Some(joined) = &mut self.mirroring.joined else {
+            return;
+        };
+        joined.me = you;
+        joined.stage = super::joining::Stage::Welcomed;
+        if joined.set_aside.is_none() {
+            joined.set_aside = Some(SetAside {
+                file: self.file.take(),
+                presentation: std::mem::take(&mut self.presentation),
+                unsaved: self.unsaved,
+                import_name: self.import_name.take(),
+            });
+        }
+        tracing::info!("mirroring another OpenPresenter");
+        // This computer's displays go blank: the master's show the
+        // playlist.
+        self.link.send(Command::LoadPresentation {
+            name: String::new(),
+            presentation: Presentation::default(),
+        });
+        self.link.send_elsewhere(Some(Box::new(|command| {
+            with_controller_later(move |controller| controller.send_command_to_master(command));
+        })));
+        self.mirroring.known_media.clear();
+        self.keep_media(media);
+        tags.give(playlist);
+        self.file = None;
+        self.replace_presentation(std::mem::take(playlist));
+        self.import_name = Some(name);
+        self.mirroring.baseline = Some(self.presentation.clone());
+        self.live = live;
+        self.presentation_changed();
+        self.editor_refresh();
+        self.show_live();
+        self.person_changed();
+        self.show_mirroring_role();
+        if let Some(ui) = self.ui.upgrade() {
+            ui.global::<ui::Mirroring>().set_dialog_open(false);
+        }
+    }
+
+    /// Something to do live, pressed here: the master does it. The
+    /// playlist reaches it as changes, never whole.
+    fn send_command_to_master(&mut self, command: Command) {
+        if matches!(
+            command,
+            Command::LoadPresentation { .. } | Command::UpdatePresentation { .. }
+        ) {
+            return;
+        }
+        // The slide clicked must be where the master has it too.
+        self.send_edits();
+        if let Some(joined) = &self.mirroring.joined {
+            joined.send(&ToMaster::Command(command));
+        }
+    }
+
+    /// File → Save on a mirror: the master saves.
+    pub(crate) fn save_on_master(&self) {
+        if let Some(joined) = &self.mirroring.joined {
+            joined.send(&ToMaster::Save);
+        }
+    }
+
+    /// Connection → Stop Mirroring.
+    pub fn stop_mirroring(&mut self) {
+        self.leave_master();
+    }
+
+    /// Disconnects from the master, if connected, and brings this
+    /// OpenPresenter's own playlist back.
+    pub(super) fn leave_master(&mut self) {
+        let Some(joined) = self.mirroring.joined.take() else {
+            return;
+        };
+        joined.client.disconnect();
+        let Some(set_aside) = joined.set_aside else {
+            return;
+        };
+        tracing::info!("stopped mirroring");
+        self.link.send_elsewhere(None);
+        if self.mirroring.hosting.mirrors.is_empty() {
+            self.stop_baseline();
+        }
+        self.replace_presentation(set_aside.presentation);
+        self.file = set_aside.file;
+        self.unsaved = set_aside.unsaved;
+        self.import_name = set_aside.import_name;
+        self.live = protocol::LiveState::default();
+        self.send_presentation(false);
+        self.presentation_changed();
+        self.editor_refresh();
+        self.show_live();
+        self.show_mirroring_role();
+    }
+
+    /// Shows whether this OpenPresenter is a mirror: the parts a mirror
+    /// may not use are hidden.
+    pub(crate) fn show_mirroring_role(&self) {
+        if let Some(ui) = self.ui.upgrade() {
+            ui.global::<ui::Mirroring>().set_joined(self.is_mirror());
+        }
+    }
+}

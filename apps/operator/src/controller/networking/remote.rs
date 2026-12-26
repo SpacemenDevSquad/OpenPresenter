@@ -191,6 +191,10 @@ impl Controller {
                 }
             }
             Event::Action { action, .. } => self.perform_remote_action(action),
+            Event::Mirror(event) => {
+                self.mirror_event(event);
+                return;
+            }
         }
         self.show_remote_devices();
     }

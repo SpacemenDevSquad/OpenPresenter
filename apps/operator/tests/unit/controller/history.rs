@@ -67,3 +67,16 @@ fn old_steps_are_dropped_past_the_limit() {
     assert_eq!(steps, MAX_STEPS);
     assert_eq!(current, 10);
 }
+
+#[test]
+fn someone_elses_change_stays_through_undo_and_redo() {
+    // Our changes add 1 each; theirs adds 100 to every state kept.
+    let mut history = history();
+    history.commit(&1);
+    history.commit(&2);
+    assert_eq!(history.undo(&2), Some(1));
+    history.change_every_state(|state| *state += 100);
+    assert_eq!(history.undo(&101), Some(100));
+    assert_eq!(history.redo(&100), Some(101));
+    assert_eq!(history.redo(&101), Some(102));
+}

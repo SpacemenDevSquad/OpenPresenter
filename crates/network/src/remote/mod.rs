@@ -9,7 +9,6 @@ pub(crate) mod controls;
 mod messages;
 pub(crate) mod pictures;
 pub(crate) mod playlist;
-pub(crate) mod secure;
 
 /// What a remote asks for. Each says what it wants, not what to toggle,
 /// so it is safe to send twice.

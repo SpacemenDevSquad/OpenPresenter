@@ -144,7 +144,7 @@ fn the_sidebar_jumps_to_remote_controller() {
             .map(|element| element.absolute_position().y)
     };
     assert!(remote_y().is_none_or(|y| y >= 600.0));
-    ui.global::<ui::Navigation>().invoke_jump_to_connections(2);
+    ui.global::<ui::Navigation>().invoke_jump_to_connections(3);
     wait(50);
     assert!(remote_y().is_some_and(|y| y < 600.0));
 }

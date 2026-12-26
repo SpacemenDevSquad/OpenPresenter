@@ -9,7 +9,7 @@ The window people work in: it builds presentations and playlists, edits slides a
 | [`src/main.rs`](src/main.rs) | Starts the program: reads the options, starts the logs and opens the window. |
 | [`src/startup.rs`](src/startup.rs) | Starts everything in order, shows the window until it closes, and ends. |
 | [`src/cli.rs`](src/cli.rs) | Reads the command-line options and the files to open. |
-| [`src/connection.rs`](src/connection.rs) | Keeps the link to the output engine up, on a thread of its own, and starts the engine if it isn't running. |
+| [`src/connection.rs`](src/connection.rs) | Keeps the link to the output engine up, on a thread of its own, and starts the engine if it isn't running; on a mirror, hands commands to the master instead. |
 | [`src/connection/version_check.rs`](src/connection/version_check.rs) | What a failed handshake means: an old engine making way, a broken install, or an engine too old to answer. |
 | [`src/previews.rs`](src/previews.rs) | Draws the small pictures of slides on a background thread, and measures text there. |
 | [`src/messages/mod.rs`](src/messages/mod.rs) | Messages that tell or ask something; what comes after the answer runs in a callback, since on Linux nothing waits for it. |
@@ -40,6 +40,7 @@ Connects the window to the controller: each file takes the clicks and typing of 
 | [`src/callbacks/macros.rs`](src/callbacks/macros.rs) | The Macros tab, and the macros' hotkeys. |
 | [`src/callbacks/displays.rs`](src/callbacks/displays.rs) | Settings → Displays, and its dialogs. |
 | [`src/callbacks/network.rs`](src/callbacks/network.rs) | Settings → Connections → Networking and Remote Control. |
+| [`src/callbacks/mirroring.rs`](src/callbacks/mirroring.rs) | Settings → Connections → Mirroring, and the Connection menu's dialog. |
 | [`src/callbacks/commands.rs`](src/callbacks/commands.rs) | The commands' keys in Settings → Hotkeys. |
 | [`src/callbacks/settings.rs`](src/callbacks/settings.rs) | The rest of Settings → Configuration, and the sizes that are remembered. |
 | [`src/callbacks/credits.rs`](src/callbacks/credits.rs) | Fills Settings → Credits. |
@@ -90,7 +91,7 @@ The operator's state and behavior: what is open, what is live, and what every bu
 | [`src/controller/mod.rs`](src/controller/mod.rs) | The controller itself: everything it keeps, and how it is made. |
 | [`src/controller/shared.rs`](src/controller/shared.rs) | Holds the app's one controller, and lets callbacks and other threads reach it. |
 | [`src/controller/downloads.rs`](src/controller/downloads.rs) | The top bar's downloads bar, shared by Bible translations and the Web Remote. |
-| [`src/controller/history.rs`](src/controller/history.rs) | Keeps the steps for Undo and Redo. |
+| [`src/controller/history.rs`](src/controller/history.rs) | Keeps the steps for Undo and Redo, and gives them someone else's changes. |
 | [`src/controller/window.rs`](src/controller/window.rs) | Brings the window to the front, opens links and shows error messages. |
 
 ## `src/controller/editor/`
@@ -215,6 +216,24 @@ Settings → Connections → Networking and Remote Control (ADR-0023): when the 
 | [`src/controller/networking/qr.rs`](src/controller/networking/qr.rs) | The Web Remote's address as a QR code beside its section, while it is hosted, for a phone's camera to open. |
 | [`src/controller/networking/playlist.rs`](src/controller/networking/playlist.rs) | The open playlist offered to remotes, so they draw the live slide: its slides, pictures, videos' posters and fonts, gathered on a thread once edits settle and read when a device asks. |
 
+## `src/controller/mirroring/`
+
+Mirroring (ADR-0024): other OpenPresenters editing this one's playlist live, or this one editing another's. The `network` crate carries the bytes.
+
+| File | What it does |
+|---|---|
+| [`src/controller/mirroring/mod.rs`](src/controller/mirroring/mod.rs) | Hosting or joined; the playlist as the others last saw it; sending edits a moment after they are made, and applying others' while keeping the undo history. |
+| [`src/controller/mirroring/changes.rs`](src/controller/mirroring/changes.rs) | What changed in a playlist, element by element, found by tags, and applying it to another copy so changes made at once both survive. |
+| [`src/controller/mirroring/wire.rs`](src/controller/mirroring/wire.rs) | What the master's and mirrors' operators say to each other, and the tags a playlist doesn't carry. |
+| [`src/controller/mirroring/media.rs`](src/controller/mirroring/media.rs) | The pictures, sounds and fonts sent with the playlist, each once. |
+| [`src/controller/mirroring/place.rs`](src/controller/mirroring/place.rs) | Keeping the open slide and the selection in place while someone else's change moves things. |
+| [`src/controller/mirroring/hosting.rs`](src/controller/mirroring/hosting.rs) | The master's side: mirrors pairing and signed in, the playlist each gets, their changes passed on, and what they may do live. |
+| [`src/controller/mirroring/joining.rs`](src/controller/mirroring/joining.rs) | The mirror's side: the dialog that connects, pairs and remembers the master. |
+| [`src/controller/mirroring/following.rs`](src/controller/mirroring/following.rs) | A mirror following its master: its own playlist set aside and brought back, and live controls sent to the master. |
+| [`src/controller/mirroring/settings.rs`](src/controller/mirroring/settings.rs) | Settings → Connections → Mirroring: the switches, password, paired mirrors, and this person's name and color. |
+| [`src/controller/mirroring/people.rs`](src/controller/mirroring/people.rs) | The highlight colors to choose from, written and sent. |
+| [`src/controller/mirroring/computer_name.rs`](src/controller/mirroring/computer_name.rs) | The computer's name, which a person's name starts as. |
+
 ## `src/controller/media/`
 
 Pictures, videos and sounds: storing them, converting videos, and the Playback window.
@@ -335,6 +354,7 @@ How the window looks, written in Slint. These files only lay things out and repo
 | File | What it does |
 |---|---|
 | [`ui/app.slint`](ui/app.slint) | The window: its menus, the screen that is open, and the dialogs over it. |
+| [`ui/mirroring/connect.slint`](ui/mirroring/connect.slint) | Connection → Mirror OpenPresenter Instance…: the master's address, the pairing code and password; and whether this OpenPresenter is a mirror. |
 | [`ui/images/`](ui/images/) | The two small patterns used as backgrounds. |
 
 ## `ui/window/`
@@ -346,6 +366,7 @@ What belongs to the whole window.
 | [`ui/window/top_bar.slint`](ui/window/top_bar.slint) | The bar at the top: the tabs, the playlist's name, the displays, and a bar each for videos converting and Bibles downloading. |
 | [`ui/window/navigation.slint`](ui/window/navigation.slint) | Which screen is open, and which tab in it. |
 | [`ui/window/submenus.slint`](ui/window/submenus.slint) | What is chosen in the menus inside the File menu. |
+| [`ui/window/dialogs.slint`](ui/window/dialogs.slint) | The dialogs over the window, one at a time. |
 | [`ui/window/actions.slint`](ui/window/actions.slint) | Actions for the whole app, mostly from the menus. |
 | [`ui/window/status.slint`](ui/window/status.slint) | The link to the output engine, the number of displays, videos being converted and Bibles downloading. |
 
@@ -564,7 +585,9 @@ The Settings tab, one file for each page or section.
 | [`ui/settings/displays.slint`](ui/settings/displays.slint) | The Displays section, its displays in a box that scrolls. |
 | [`ui/settings/network.slint`](ui/settings/network.slint) | The Networking section, and what it and Remote Control show and send. |
 | [`ui/settings/web_remote.slint`](ui/settings/web_remote.slint) | The Web Remote, under Networking: hosting it, its update switches, its version and size, Download or Check for Updates, and Delete. |
-| [`ui/settings/remote.slint`](ui/settings/remote.slint) | The Remote Control section: its switches, the password and the paired devices in a box that scrolls. |
+| [`ui/settings/remote.slint`](ui/settings/remote.slint) | The Remote Control section: its switches, the password and the paired devices. |
+| [`ui/settings/mirroring.slint`](ui/settings/mirroring.slint) | The Mirroring section: this person's name and color, the switches, the password and the paired mirrors. |
+| [`ui/settings/device_list.slint`](ui/settings/device_list.slint) | Devices pairing and paired, in a box that scrolls: Remote Control's and Mirroring's. |
 | [`ui/settings/hotkeys.slint`](ui/settings/hotkeys.slint) | The Hotkeys page. |
 | [`ui/settings/credits.slint`](ui/settings/credits.slint) | The Credits page. |
 | [`ui/settings/commands.slint`](ui/settings/commands.slint) | The commands and their keys, for every screen. |

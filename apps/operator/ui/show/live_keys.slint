@@ -14,6 +14,7 @@ import { Displays } from "../displays/displays.slint";
 import { Files } from "../files/files.slint";
 import { AddSong } from "../library/adding.slint";
 import { Library } from "../library/library.slint";
+import { Mirroring } from "../mirroring/connect.slint";
 import { Playlist } from "../playlist/playlist.slint";
 import { Commands } from "../settings/commands.slint";
 import { AppActions } from "../window/actions.slint";
@@ -26,7 +27,7 @@ export component LiveKeys inherits FocusScope {
         || ConfirmDialog.open || MessageDialog.open || NameDialog.open
         || UpdateDialog.open || ProgressDialog.open || RestoreDialog.open
         || AddSong.import-open || AddSong.paste-open
-        || ThemeDialog.open || Files.importing;
+        || ThemeDialog.open || Files.importing || Mirroring.dialog-open;
     property <int> tab: Navigation.current-tab;
     // The field that had the keys went with its tab or dialog: without
     // this, no key would arrive until the next click. (The editor's own
