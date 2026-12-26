@@ -46,6 +46,12 @@ pub(crate) enum Request {
         #[serde(flatten)]
         from: LiveSlide,
     },
+    /// Slide `slide` of `playlist`, the offered playlist as the remote has
+    /// it (safe to resend).
+    GoTo {
+        playlist: String,
+        slide: usize,
+    },
     /// Sends these pieces of the offered playlist, each as it is read.
     Fetch {
         names: Vec<String>,
@@ -75,6 +81,10 @@ impl Request {
         match self {
             Request::Next { from } => Some(RemoteAction::Next { from: from.clone() }),
             Request::Previous { from } => Some(RemoteAction::Previous { from: from.clone() }),
+            Request::GoTo { playlist, slide } => Some(RemoteAction::GoTo {
+                playlist: playlist.clone(),
+                slide: *slide,
+            }),
             Request::RunMacro { id } => Some(RemoteAction::RunMacro { id: *id }),
             Request::Prop { id, on } => Some(RemoteAction::SetProp { id: *id, on: *on }),
             Request::Timer { id, running } => Some(RemoteAction::SetTimer {

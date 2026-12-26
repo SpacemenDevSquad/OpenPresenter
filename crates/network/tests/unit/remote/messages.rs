@@ -29,6 +29,7 @@ fn remotes_sign_in_pair_and_ask_for_actions_in_json() {
     let actions: Vec<Option<RemoteAction>> = [
         r#"{"type":"next","playlist":"ab","slide":3}"#,
         r#"{"type":"previous"}"#,
+        r#"{"type":"go_to","playlist":"ab","slide":7}"#,
         r#"{"type":"run_macro","id":4}"#,
         r#"{"type":"prop","id":5,"on":false}"#,
         r#"{"type":"timer","id":6,"running":true}"#,
@@ -54,6 +55,10 @@ fn remotes_sign_in_pair_and_ask_for_actions_in_json() {
             // Nothing open, nothing live.
             Some(RemoteAction::Previous {
                 from: LiveSlide::default()
+            }),
+            Some(RemoteAction::GoTo {
+                playlist: "ab".into(),
+                slide: 7
             }),
             Some(RemoteAction::RunMacro { id: 4 }),
             Some(RemoteAction::SetProp { id: 5, on: false }),

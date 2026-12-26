@@ -45,6 +45,15 @@ pub enum RemoteAction {
         /// What the remote saw live.
         from: controls::LiveSlide,
     },
+    /// Slide `slide` of `playlist`, counted in running order in the
+    /// playlist as offered: only if that is still the open playlist,
+    /// unchanged since.
+    GoTo {
+        /// The offered playlist's id.
+        playlist: String,
+        /// The slide's number in it.
+        slide: usize,
+    },
     /// Run the pinned macro `id`.
     RunMacro {
         /// The library's id for it.

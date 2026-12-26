@@ -346,6 +346,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Controller → Macros: the pinned macros with their symbols; tapping runs one, lit (and not tappable) until it is done; pinning or unpinning one in OpenPresenter changes the list | | | |
 | Controller → Props: each prop's picture and name; tapping puts it on every display (lit), again takes it off; one put on in OpenPresenter or by a macro lights up; a prop added or edited in Overlays shows within a second | | | |
 | Controller: Previous and Next are arrows of the same size; each press flashes the theme's highlight and fades back (350 ms); tapping quickly never zooms on an iPhone (pinching still does) | | | |
+| On the Web Remote's Slides view, tapping a slide makes it live on OpenPresenter; after an unsaved edit to the playlist, tapping does nothing until it is saved | | | |
 | The Web Remote matches Settings → UI Theme (Violet, Dark, Orange), also on its home and pairing screens; changing the theme changes open remotes at once; reopened, it starts in the last theme | | | |
 | Controller → Timers: start, stop and reset match OpenPresenter's list; a running one counts down on the device within a second of OpenPresenter; one that keeps counting goes red below zero; a time-of-day timer shows its time until started | | | |
 | Controller with the OpenPresenter Examples playlist open: "Getting slides" once, then the live slide above Previous and Next, as on the display (fonts, pictures, shapes); a video shows its poster, a camera or display a gray box | | | |

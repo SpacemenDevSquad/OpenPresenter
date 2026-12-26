@@ -36,6 +36,27 @@ fn slide_buttons_go_only_where_there_is_a_slide() {
 }
 
 #[test]
+fn a_remote_goes_to_a_slide_only_in_the_playlist_it_has() {
+    let size = SlideSize::default();
+    let open = Presentation {
+        items: vec![Item::deck("Song", size, vec![Slide::blank(size); 3])],
+    };
+    let copy = open.clone();
+    let asked = |offered, copy: Option<&Presentation>, slide| {
+        remote_slide(offered, copy, &open, "ab", slide)
+    };
+    assert_eq!(asked(Some("ab"), Some(&copy), 2), Some(2));
+    // Past the end, another playlist, or none saved: nothing.
+    assert_eq!(asked(Some("ab"), Some(&copy), 3), None);
+    assert_eq!(asked(Some("cd"), Some(&copy), 1), None);
+    assert_eq!(asked(None, None, 1), None);
+    // Edited since it was offered: its numbers may be another slide's.
+    let mut edited = copy.clone();
+    edited.items[0].slides.remove(0);
+    assert_eq!(asked(Some("ab"), Some(&edited), 1), None);
+}
+
+#[test]
 fn timers_are_sent_as_where_they_are_not_each_second() {
     let now = SystemTime::UNIX_EPOCH + Duration::from_secs(1_000);
     let timer = |counts| Timer {

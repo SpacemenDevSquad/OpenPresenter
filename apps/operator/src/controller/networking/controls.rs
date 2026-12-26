@@ -1,4 +1,5 @@
-//! What Controllers see and do (ADR-0023): Previous and Next, and the
+//! What Controllers see and do (ADR-0023): Previous and Next, a chosen
+//! slide, and the
 //! quick menu's pinned macros, props and timers, as the Show tab has them.
 //!
 //! Nothing is gathered until a Controller first signs in to this server;
@@ -10,6 +11,7 @@ use crate::controller::Controller;
 use macros::timers::counting::{self, State};
 use model::{MacroSymbol, Presentation};
 use network::{Controls, MacroButton, RemoteAction, SlideButtons, TimerRow, TimerTime};
+use protocol::Command;
 use slide_render::RenderedSlide;
 use std::time::{Duration, SystemTime};
 
@@ -121,6 +123,15 @@ impl Controller {
                     self.previous();
                 }
             }
+            RemoteAction::GoTo { playlist, slide } => {
+                let copy = self.network.remote_copy.as_ref().map(|(_, copy)| copy);
+                let offered = self.network.playlist_id.as_deref();
+                if remote_slide(offered, copy, &self.presentation, &playlist, slide).is_some() {
+                    // The operator didn't click it: the Show grid follows.
+                    self.follow_live = true;
+                    self.link.send(Command::GoToSlide { index: slide });
+                }
+            }
             // Only pinned macros are on remotes.
             RemoteAction::RunMacro { id } => {
                 if self
@@ -177,6 +188,21 @@ pub(crate) fn slide_buttons(presentation: &Presentation, live: Option<usize>) ->
             next: any(&usable),
         },
     }
+}
+
+/// Slide `slide` of the playlist a remote names `asked`, if it is the
+/// offered one (`offered`, from the copy remotes have) and the open
+/// playlist hasn't changed since: otherwise its numbers may be another
+/// slide's.
+fn remote_slide(
+    offered: Option<&str>,
+    copy: Option<&Presentation>,
+    open: &Presentation,
+    asked: &str,
+    slide: usize,
+) -> Option<usize> {
+    let current = offered == Some(asked) && copy == Some(open);
+    (current && slide < open.slide_count()).then_some(slide)
 }
 
 /// Where a timer is, for remotes.
