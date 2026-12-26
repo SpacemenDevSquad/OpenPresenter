@@ -59,6 +59,10 @@ objc2-foundation = { version = "0.2", default-features = false, features = ["std
 # Where the mouse is when a file is dropped on the operator window
 # (ADR-0006): GetCursorPos. Already in the build through other libraries.
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+# The dialogs crate's file dialogs and message window on Windows, with
+# typed COM, so they need less `unsafe` than with windows-sys. Already in
+# the build through other libraries.
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common"] }
 
 # Serialization for the protocol, files and the database.
 serde = { version = "1", features = ["derive"] }

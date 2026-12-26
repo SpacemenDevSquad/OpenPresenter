@@ -84,13 +84,13 @@ pub const THE_APP: &[Credit] = &[
     ),
     credit(
         "objc2",
-        "macOS windows and menus",
+        "macOS windows, menus and dialogs",
         "MIT",
         "https://github.com/madsmtm/objc2",
     ),
     credit(
-        "windows-sys",
-        "Windows windows",
+        "windows and windows-sys",
+        "Windows windows and dialogs",
         MIT_APACHE,
         "https://github.com/microsoft/windows-rs",
     ),

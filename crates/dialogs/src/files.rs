@@ -2,12 +2,17 @@
 
 use std::path::{Path, PathBuf};
 
+#[cfg(target_os = "macos")]
+use crate::macos::panels as system;
+#[cfg(target_os = "windows")]
+use crate::win32::files as system;
+
 /// One kind of file the dialog lets people pick, such as
 /// "OpenPresenter playlist" with `opp`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Filter {
     /// What people see.
-    #[cfg_attr(target_os = "macos", allow(dead_code))]
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     pub(crate) name: String,
     /// Extensions without the dot.
     pub(crate) extensions: Vec<String>,
@@ -19,13 +24,13 @@ pub(crate) struct Filter {
 /// Each returns `None` if it was cancelled.
 #[derive(Debug, Clone, Default)]
 pub struct FileDialog {
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
     pub(crate) title: String,
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
     pub(crate) filters: Vec<Filter>,
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
     pub(crate) directory: Option<PathBuf>,
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
     pub(crate) file_name: Option<String>,
 }
 
@@ -67,7 +72,7 @@ impl FileDialog {
     }
 
     /// Every extension of every filter, once each, in order.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
     pub(crate) fn all_extensions(&self) -> Vec<&str> {
         let mut all: Vec<&str> = Vec::new();
         for extension in self.filters.iter().flat_map(|filter| &filter.extensions) {
@@ -82,33 +87,29 @@ impl FileDialog {
     }
 
     /// Asks for one file to open.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     pub fn pick_file(self) -> Option<PathBuf> {
-        crate::macos::panels::open(&self, crate::macos::panels::Pick::File)
-            .into_iter()
-            .next()
+        system::open(&self, system::Pick::File).into_iter().next()
     }
 
     /// Asks for one or more files to open.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     pub fn pick_files(self) -> Option<Vec<PathBuf>> {
-        let paths = crate::macos::panels::open(&self, crate::macos::panels::Pick::Files);
+        let paths = system::open(&self, system::Pick::Files);
         (!paths.is_empty()).then_some(paths)
     }
 
     /// Asks for a folder.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     pub fn pick_folder(self) -> Option<PathBuf> {
-        crate::macos::panels::open(&self, crate::macos::panels::Pick::Folder)
-            .into_iter()
-            .next()
+        system::open(&self, system::Pick::Folder).into_iter().next()
     }
 
     /// Asks where to save a file. The extension of the first filter is
     /// added when people leave it out.
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     pub fn save_file(self) -> Option<PathBuf> {
-        crate::macos::panels::save(&self)
+        system::save(&self)
     }
 }
 
