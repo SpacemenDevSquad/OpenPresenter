@@ -76,9 +76,10 @@ export component WebRemoteOptions inherits Rectangle {
         y: options.y;
         width: options.height;
         height: options.height;
-        // The code's own light border is the margin: rounded corners stay
-        // inside it.
-        border-radius: 4px;
+        // Rounded as the app's buttons are, inside the code's own light
+        // border.
+        border-radius: Theme.radius;
+        clip: true;
         background: #FFFFFF;
         Image {
             width: parent.width;
