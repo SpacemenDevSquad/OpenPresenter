@@ -29,7 +29,7 @@ use std::path::{Path, PathBuf};
 const CHANGE_FILE: &str = "library-change.json";
 
 /// Holds what is being copied in, until it takes its place.
-const INCOMING: &str = "openpresenter-incoming";
+pub(crate) const INCOMING: &str = "openpresenter-incoming";
 
 /// What happens to the library.
 #[derive(Debug, Clone, PartialEq, Eq)]

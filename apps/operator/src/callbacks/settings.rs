@@ -116,6 +116,9 @@ pub(super) fn connect(ui: &AppWindow) {
     developer_settings.on_open_logs_folder(|| with_controller(|c| c.open_logs_folder()));
     developer_settings.on_purge_logs(|| with_controller(|c| c.purge_logs()));
 
+    ui.global::<ui::MaintenanceSettings>()
+        .on_uninstall(|| with_controller(|c| c.uninstall()));
+
     ui.global::<ui::QuickMenu>()
         .on_changed(|| with_controller(|c| c.quick_menu_changed()));
 

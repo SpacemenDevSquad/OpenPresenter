@@ -152,7 +152,7 @@ pub enum Command {
         media: model::MediaId,
     },
     /// Shows or hides the frame-time overlay (draw time and frames per
-    /// second) in a corner of every output window (Settings → Developer,
+    /// second) in a corner of every output window (Settings → Maintenance → Developer,
     /// ADR-0011), as `--debug` does.
     SetDebugOverlay {
         /// Shown.

@@ -84,6 +84,7 @@ pub use paths::{
 pub use place::backups::{Backup, backup_folder_in, backups_in, make_backup};
 pub use place::change::LibraryChange;
 pub use place::location::Place;
+pub use place::removal::OwnFiles;
 pub use prerelease::set_aside_prerelease;
 pub use remote_devices::{RemoteDevice, RemoteDeviceId};
 use rusqlite::Connection;

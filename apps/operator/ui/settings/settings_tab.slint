@@ -47,7 +47,7 @@ component SettingsSidebar inherits Panel {
                 active: Navigation.settings-page == 1;
                 clicked => { Navigation.jump-to-settings(0); }
             }
-            for section[index] in ["Library", "Deck", "Timers", "User Interface", "Media", "Audio", "Saving", "Updates", "Developer"]: SidebarLink {
+            for section[index] in ["Library", "Deck", "Timers", "User Interface", "Media", "Audio", "Saving", "Maintenance"]: SidebarLink {
                 text: section;
                 clicked => { Navigation.jump-to-settings(index); }
             }

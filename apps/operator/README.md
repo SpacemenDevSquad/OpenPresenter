@@ -305,6 +305,7 @@ The Settings tab. Audio, video, library and macro settings are with their featur
 | [`src/controller/settings/sizes.rs`](src/controller/settings/sizes.rs) | Remembers the sizes people set by dragging. |
 | [`src/controller/settings/transitions.rs`](src/controller/settings/transitions.rs) | Changes a transition's kind, time or direction, for Edit and Settings → Deck alike, and turns a slide's own on or off. |
 | [`src/controller/settings/ui_theme.rs`](src/controller/settings/ui_theme.rs) | The colors of the window. |
+| [`src/controller/settings/uninstalling.rs`](src/controller/settings/uninstalling.rs) | Uninstall OpenPresenter…: asks whether to keep the library, settings and logs, then quits and leaves the removing to a helper. |
 | [`src/controller/settings/updates/mod.rs`](src/controller/settings/updates/mod.rs) | Checks for updates, and shows what was found. |
 | [`src/controller/settings/updates/installing.rs`](src/controller/settings/updates/installing.rs) | Downloads and installs an update. |
 | [`src/controller/settings/updates/settings.rs`](src/controller/settings/updates/settings.rs) | The update switches. |
@@ -579,8 +580,9 @@ The Settings tab, one file for each page or section.
 | [`ui/settings/saving.slint`](ui/settings/saving.slint) | Autosaving. |
 | [`ui/settings/timers.slint`](ui/settings/timers.slint) | The timers, to make, change and delete them. |
 | [`ui/settings/user_interface.slint`](ui/settings/user_interface.slint) | The window's colors, and grid or list for the quick menu's macros and props. |
-| [`ui/settings/updates.slint`](ui/settings/updates.slint) | Looking for updates. |
-| [`ui/settings/developer.slint`](ui/settings/developer.slint) | Logs. |
+| [`ui/settings/maintenance.slint`](ui/settings/maintenance.slint) | The Maintenance section: Updates, Developer, and Uninstall OpenPresenter…. |
+| [`ui/settings/updates.slint`](ui/settings/updates.slint) | Looking for updates (in Maintenance). |
+| [`ui/settings/developer.slint`](ui/settings/developer.slint) | Logs (in Maintenance). |
 
 Each `mod.rs` that isn't listed only names the files in its folder.
 

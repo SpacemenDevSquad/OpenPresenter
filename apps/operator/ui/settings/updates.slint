@@ -3,7 +3,7 @@ import { CheckBox } from "../controls/check_box.slint";
 import { Theme } from "../theme/theme.slint";
 import { AppActions } from "../window/actions.slint";
 
-// Settings → Updates (ADR-0018).
+// Settings → Maintenance → Updates (ADR-0018).
 export global UpdateSettings {
     // Checks on their own (off until turned on), Check Now, and what the
     // last check found (with its notes page).
@@ -22,15 +22,13 @@ export global UpdateSettings {
     callback set-pre-releases(bool);
 }
 
-// The section.
+// Its part of Settings → Maintenance.
 export component UpdateOptions inherits VerticalLayout {
-    padding: 22px;
     spacing: 10px;
     alignment: start;
     init => { UpdateSettings.shown(); }
     Text {
         text: "Updates";
-        font-size: 18px;
         font-weight: 600;
         color: Theme.text;
     }

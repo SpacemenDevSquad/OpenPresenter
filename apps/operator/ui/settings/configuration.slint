@@ -6,19 +6,18 @@ import { Theme } from "../theme/theme.slint";
 import { Navigation } from "../window/navigation.slint";
 import { AudioOptions } from "audio.slint";
 import { DeckOptions } from "deck.slint";
-import { DeveloperOptions } from "developer.slint";
 import { LibraryOptions } from "library.slint";
+import { MaintenanceOptions } from "maintenance.slint";
 import { MediaOptions } from "media.slint";
 import { SavingOptions } from "saving.slint";
 import { TimerOptions } from "timers.slint";
-import { UpdateOptions } from "updates.slint";
 import { UserInterfaceOptions } from "user_interface.slint";
 
 export component ConfigurationPage inherits ScrollView {
     // Jumps when a section name is clicked (also the same
     // one again: the counter changes).
     property <int> jump: Navigation.settings-jump;
-    property <length> target: [library-section.y, deck-section.y, timers-section.y, interface-section.y, media-section.y, audio-section.y, saving-section.y, updates-section.y, developer-section.y][Navigation.settings-section];
+    property <length> target: [library-section.y, deck-section.y, timers-section.y, interface-section.y, media-section.y, audio-section.y, saving-section.y, maintenance-section.y][Navigation.settings-section];
     changed jump => {
         self.content-y = -Math.min(self.target, Math.max(0px, self.content-height - self.visible-height));
     }
@@ -41,8 +40,6 @@ export component ConfigurationPage inherits ScrollView {
         Rectangle { height: 1px; background: Theme.line; }
         saving-section := SavingOptions {}
         Rectangle { height: 1px; background: Theme.line; }
-        updates-section := UpdateOptions {}
-        Rectangle { height: 1px; background: Theme.line; }
-        developer-section := DeveloperOptions {}
+        maintenance-section := MaintenanceOptions {}
     }
 }

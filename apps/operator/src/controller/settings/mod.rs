@@ -11,4 +11,5 @@ pub(crate) mod sizes;
 pub(crate) mod slide_sizes;
 pub(crate) mod transitions;
 pub(crate) mod ui_theme;
+pub(crate) mod uninstalling;
 pub(crate) mod updates;

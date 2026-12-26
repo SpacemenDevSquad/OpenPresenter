@@ -21,6 +21,7 @@ mod lines;
 mod macro_controls;
 mod macro_variables;
 mod macros;
+mod maintenance;
 mod menu_bar;
 mod message;
 mod network;

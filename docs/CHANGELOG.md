@@ -25,9 +25,11 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 - **Macro variables:** the orange Variables blocks set a named text, number, display, prop, screen or timer. Drag the name out to use it in other blocks or in "is"; "When it changes" runs when it does. "is" also takes typed values.
 - **Settings → Timers:** make, change and delete the Show tab's timers.
 - **Share macros:** right-click a macro → Export Macro… saves it as a `.opm` file. Import it with File → Import Macro…, or drop or double-click it. Its prop, screen, timer and macro choices are cleared, to pick your own.
+- **Uninstall:** Settings → Maintenance → Uninstall OpenPresenter… removes it, after asking whether to keep or remove its library, settings and logs. A library in a folder you chose keeps your other files there.
 
 ### Changed
 
+- **Settings → Maintenance** holds Updates and Developer, which were their own sections.
 - **Offline:** checking for updates says "Couldn't contact OpenPresenter server." instead of the network's error.
 - **Typing:** with only a caret in a text box, italic, underline, strikethrough, raised and lowered apply to what you type next instead of the whole box.
 - Each display fades at its own refresh rate, instead of all at the slowest one's.

@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// The `.app` this program runs from.
-fn installed_app() -> Result<PathBuf, UpdateError> {
+pub(crate) fn installed_app() -> Result<PathBuf, UpdateError> {
     let program = std::env::current_exe().map_err(failed("couldn't find OpenPresenter"))?;
     program
         .ancestors()

@@ -4,7 +4,7 @@
 
 ## Decision
 
-**Off until turned on.** Settings → Updates checks openpresenter.org at most once a day, a minute after startup, or on **Check Now**. Nothing about the user or the computer is sent.
+**Off until turned on.** Settings → Maintenance → Updates checks openpresenter.org at most once a day, a minute after startup, or on **Check Now**. Nothing about the user or the computer is sent.
 
 **Pre-releases only when asked for.** **Include pre-releases** is off by default. The website has an address for each: `/updates/latest.json` names the newest full version, `/updates/pre-release/latest.json` the newest of any kind. The app also refuses a pre-release (a version with a dash) itself while the switch is off, whatever the website answers. Turning it off forgets a pre-release already downloaded. Someone on a pre-release is offered the full version when it is out, either way.
 

@@ -1,4 +1,4 @@
-//! Settings → Updates.
+//! Settings → Maintenance → Updates.
 
 use crate::controller::Controller;
 use crate::ui;

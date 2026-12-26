@@ -2,7 +2,7 @@ import { ThemeButton } from "../controls/buttons.slint";
 import { CheckBox } from "../controls/check_box.slint";
 import { Theme } from "../theme/theme.slint";
 
-// Settings → Developer (ADR-0011, ADR-0016).
+// Settings → Maintenance → Developer (ADR-0011, ADR-0016).
 export global DeveloperSettings {
     // How much the logs take, the detailed switch (used from the next
     // start), opening and purging the folder.
@@ -17,15 +17,13 @@ export global DeveloperSettings {
     callback set-debug-overlay(bool);
 }
 
-// The section.
+// Its part of Settings → Maintenance.
 export component DeveloperOptions inherits VerticalLayout {
-    padding: 22px;
     spacing: 10px;
     alignment: start;
     init => { DeveloperSettings.shown(); }
     Text {
         text: "Developer";
-        font-size: 18px;
         font-weight: 600;
         color: Theme.text;
     }
