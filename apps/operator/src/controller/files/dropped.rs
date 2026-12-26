@@ -140,16 +140,16 @@ impl Controller {
             }
         }
 
-        if let Some((path, kind)) = to_open.first()
-            && self.confirm_discard()
-        {
-            match kind {
-                Dropped::ProPresenterPlaylist => self.open_propresenter_playlist(path),
-                _ => self.open_path(path),
-            }
-        }
-        if to_open.len() > 1 {
-            others.extend(to_open.into_iter().skip(1).map(|(path, _)| path));
+        let mut to_open = to_open.into_iter();
+        let first = to_open.next();
+        // Only one playlist can be open: the others are reported below.
+        others.extend(to_open.map(|(path, _)| path));
+        if let Some((path, kind)) = first {
+            self.confirm_discard(move |controller, go_on| match kind {
+                _ if !go_on => {}
+                Dropped::ProPresenterPlaylist => controller.open_propresenter_playlist(&path),
+                _ => controller.open_path(&path),
+            });
         }
         if !songs.is_empty() {
             self.import_propresenter_songs(songs);

@@ -1,0 +1,111 @@
+// A message with one to three buttons, drawn by the app on Linux, which
+// has no system message box to ask for (on macOS and Windows the dialogs
+// crate shows the system's, or its own). It looks like the Windows one:
+// the app's logo, or for a warning or an error the triangle with the logo
+// on its corner, then the title, the text, and the buttons with the first
+// one on the right. Return presses the first; Escape the last.
+
+import { ThemeButton } from "../controls/buttons.slint";
+import { Theme } from "../theme/theme.slint";
+import { Dialog, DialogText, DialogTitle } from "dialog.slint";
+
+// The message over the operator window.
+export global MessageDialog {
+    in property <bool> open;
+    in property <bool> warning;
+    in property <string> title;
+    in property <string> text;
+    // The buttons' words, first to last; the first is the main one.
+    in property <[string]> buttons;
+    // The place of the chosen button among `buttons`.
+    callback answer(int);
+}
+
+// What a message shows, and its keys.
+component MessageContent inherits FocusScope {
+    in property <bool> warning;
+    in property <string> title;
+    in property <string> text;
+    in property <[string]> buttons;
+    callback answer(int);
+    // Its buttons must get the first press.
+    focus-on-click: false;
+    init => { self.focus(); }
+    key-pressed(event) => {
+        if (event.text == Key.Return) {
+            root.answer(0);
+        }
+        if (event.text == Key.Escape) {
+            root.answer(root.buttons.length - 1);
+        }
+        // The window's own keys must not act behind the message.
+        accept
+    }
+    VerticalLayout {
+        spacing: 14px;
+        HorizontalLayout {
+            alignment: start;
+            Image {
+                width: 48px;
+                height: 48px;
+                source: root.warning ? @image-url("../../../../crates/dialogs/icons/warning.svg")
+                    : @image-url("../../../../docs/assets/logo.svg");
+            }
+        }
+        VerticalLayout {
+            spacing: 7px;
+            DialogTitle { text: root.title; }
+            DialogText { text: root.text; }
+        }
+        HorizontalLayout {
+            padding-top: 6px;
+            spacing: 10px;
+            alignment: end;
+            // Laid out right to left: the first button is on the right.
+            for place in root.buttons.length: ThemeButton {
+                property <int> index: root.buttons.length - 1 - place;
+                text: root.buttons[self.index];
+                primary: self.index == 0;
+                clicked => { root.answer(self.index); }
+            }
+        }
+    }
+}
+
+// The message over the dimmed operator window.
+export component MessageOverlay inherits Dialog {
+    MessageContent {
+        warning: MessageDialog.warning;
+        title: MessageDialog.title;
+        text: MessageDialog.text;
+        buttons: MessageDialog.buttons;
+        answer(index) => { MessageDialog.answer(index); }
+    }
+}
+
+// The message in a window of its own, for when the operator window isn't
+// open yet (asking where the library is, at startup).
+export component MessageWindow inherits Window {
+    in property <bool> warning;
+    // The message's title, which is the window's too.
+    in property <string> heading;
+    in property <string> text;
+    in property <[string]> buttons;
+    callback answer(int);
+    title: root.heading;
+    icon: @image-url("../../../../packaging/file-icons/app-256.png");
+    background: Theme.surface;
+    default-font-family: Theme.font;
+    default-font-size: Theme.font-size;
+    width: 440px;
+    VerticalLayout {
+        padding: 20px;
+        MessageContent {
+            warning: root.warning;
+            title: root.heading;
+            text: root.text;
+            buttons: root.buttons;
+            answer(index) => { root.answer(index); }
+        }
+    }
+}

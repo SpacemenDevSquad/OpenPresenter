@@ -2,6 +2,7 @@
 
 use crate::controller::Controller;
 use crate::controller::window::show_error;
+use crate::messages::{Answer, Level, Message, three};
 use crate::ui;
 use model::Presentation;
 use slint::ComponentHandle;
@@ -37,9 +38,14 @@ impl Controller {
 
     /// File → New.
     pub fn file_new(&mut self) {
-        if !self.confirm_discard() {
-            return;
-        }
+        self.confirm_discard(|controller, go_on| {
+            if go_on {
+                controller.new_presentation();
+            }
+        });
+    }
+
+    fn new_presentation(&mut self) {
         self.file = None;
         self.replace_presentation(Presentation::default());
         self.send_presentation(false);
@@ -48,10 +54,15 @@ impl Controller {
 
     /// File → Open….
     pub fn file_open(&mut self) {
-        if !self.confirm_discard() {
-            return;
-        }
-        let Some(path) = rfd::FileDialog::new()
+        self.confirm_discard(|controller, go_on| {
+            if go_on {
+                controller.choose_and_open();
+            }
+        });
+    }
+
+    fn choose_and_open(&mut self) {
+        let Some(path) = dialogs::FileDialog::new()
             .set_title("Open presentation")
             .add_filter(
                 "OpenPresenter presentation",
@@ -109,7 +120,7 @@ impl Controller {
                 let name = self.import_name.as_deref().unwrap_or("Presentation");
                 format!("{name}.{}", presentation_file::EXTENSION)
             });
-        let Some(mut path) = rfd::FileDialog::new()
+        let Some(mut path) = dialogs::FileDialog::new()
             .set_title("Save presentation")
             .add_filter(
                 "OpenPresenter presentation",
@@ -163,33 +174,36 @@ impl Controller {
         }
     }
 
-    /// Quit (menu, Cmd+Q, window close). Returns false if the user chose
-    /// to keep working.
-    pub fn quit(&mut self) -> bool {
+    /// Quit (menu, Cmd+Q, window close): asks about unsaved work, backs
+    /// up if "When Quitting" is chosen, then ends the event loop.
+    pub fn quit(&mut self) {
         if self.library_work.running.is_some() {
-            return false; // Its pop-up is open: that comes first.
+            return; // Its pop-up is open: that comes first.
         }
-        if !self.ready_to_quit() || self.back_up_then_quit() {
-            return false; // It quits by itself after the backup.
-        }
-        self.finish_quitting();
-        true
+        self.ready_to_quit(|controller, ready| {
+            // After a backup it quits by itself.
+            if ready && !controller.back_up_then_quit() {
+                controller.finish_quitting();
+                let _ = slint::quit_event_loop();
+            }
+        });
     }
 
     /// Quits to open again (an update, or a change to the library), with
-    /// no backup.
-    pub(crate) fn quit_now(&mut self) -> bool {
-        let ready = self.ready_to_quit();
-        if ready {
-            self.finish_quitting();
-        }
-        ready
+    /// no backup. `then` learns whether it quit or the user kept working.
+    pub(crate) fn quit_now(&mut self, then: impl FnOnce(&mut Controller, bool) + 'static) {
+        self.ready_to_quit(move |controller, ready| {
+            if ready {
+                controller.finish_quitting();
+            }
+            then(controller, ready);
+        });
     }
 
-    /// Asks about unsaved work. False: the user keeps working.
-    fn ready_to_quit(&mut self) -> bool {
+    /// Asks about unsaved work. `then` gets false if the user keeps working.
+    fn ready_to_quit(&mut self, then: impl FnOnce(&mut Controller, bool) + 'static) {
         self.divider_color_done();
-        self.confirm_discard()
+        self.confirm_discard(then);
     }
 
     pub(crate) fn finish_quitting(&mut self) {
@@ -204,29 +218,26 @@ impl Controller {
         self.clipboard = None;
     }
 
-    /// Asks what to do with unsaved changes. Returns true if it's fine to
-    /// continue (saved, or the user chose to discard them).
-    pub(crate) fn confirm_discard(&mut self) -> bool {
+    /// Asks what to do with unsaved changes. `then` gets true if it's fine
+    /// to go on (saved, or the user chose to discard them).
+    pub(crate) fn confirm_discard(&mut self, then: impl FnOnce(&mut Controller, bool) + 'static) {
         if !self.unsaved {
-            return true;
+            return then(self, true);
         }
-        let answer = rfd::MessageDialog::new()
-            .set_level(rfd::MessageLevel::Warning)
-            .set_title("Unsaved changes")
-            .set_description("Save the changes to this presentation first?")
-            .set_buttons(rfd::MessageButtons::YesNoCancelCustom(
-                "Save".into(),
-                "Don't Save".into(),
-                "Cancel".into(),
-            ))
-            .show();
-        match answer {
-            rfd::MessageDialogResult::Custom(choice) if choice == "Save" => self.file_save(),
-            rfd::MessageDialogResult::Custom(choice) if choice == "Don't Save" => true,
-            rfd::MessageDialogResult::Yes => self.file_save(),
-            rfd::MessageDialogResult::No => true,
-            _ => false,
-        }
+        let message = Message::new(
+            Level::Warning,
+            "Unsaved changes",
+            "Save the changes to this presentation first?",
+        )
+        .with_buttons(three("Save", "Don't Save", "Cancel"));
+        self.ask(message, move |controller, answer| {
+            let go_on = match answer {
+                Answer::First => controller.file_save(),
+                Answer::Second => true,
+                Answer::Third => false,
+            };
+            then(controller, go_on);
+        });
     }
 
     pub(crate) fn presentation_name(&self) -> String {

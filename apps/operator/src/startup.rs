@@ -68,19 +68,18 @@ pub(crate) fn run(
     controller::start(Controller::new(&ui, link, previews));
     crate::opening::opened_files::deliver();
     crate::callbacks::connect(&ui);
+    #[cfg(target_os = "linux")]
+    crate::messages::linux::watch(&ui);
+    #[cfg(target_os = "windows")]
+    crate::messages::look::follow_theme(&ui);
     with_controller(|c| c.start_library());
     // Networking left on listens again, on a thread of its own (ADR-0023).
     with_controller(|c| c.start_network_if_on());
     crate::opening::drops::watch(&ui);
+    // Quitting ends the event loop itself, once any question is answered.
     ui.window().on_close_requested(|| {
-        let mut quit = false;
-        with_controller(|c| quit = c.quit());
-        if quit {
-            let _ = slint::quit_event_loop();
-            slint::CloseRequestResponse::HideWindow
-        } else {
-            slint::CloseRequestResponse::KeepWindowShown
-        }
+        with_controller(|c| c.quit());
+        slint::CloseRequestResponse::KeepWindowShown
     });
 
     // On the main display, which starts at (0, 0) everywhere: output windows

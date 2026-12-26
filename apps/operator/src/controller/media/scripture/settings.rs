@@ -2,7 +2,7 @@
 //! API key's field (ADR-0022).
 
 use crate::controller::Controller;
-use crate::controller::media::folders::{ask_to_purge, folder_size, format_size, open_folder};
+use crate::controller::media::folders::{folder_size, format_size, open_folder};
 use crate::ui;
 use slint::ComponentHandle;
 
@@ -34,12 +34,15 @@ impl Controller {
             );
             return;
         }
-        if !ask_to_purge(
+        self.ask_to_purge(
             "Purge all translations?",
             "Every downloaded Bible translation is deleted. Download them again to use them.",
-        ) {
-            return;
-        }
+            Self::purge_scripture_now,
+        );
+    }
+
+    /// Purges, once the user agreed.
+    fn purge_scripture_now(&mut self) {
         let Ok(folder) = database::scripture_folder() else {
             return;
         };

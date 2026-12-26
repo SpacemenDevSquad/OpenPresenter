@@ -14,7 +14,7 @@ impl Controller {
         let Some(deck) = self.read_deck(id) else {
             return;
         };
-        let Some(mut path) = rfd::FileDialog::new()
+        let Some(mut path) = dialogs::FileDialog::new()
             .set_title("Export deck")
             .add_filter("OpenPresenter deck", &[presentation_file::DECK_EXTENSION])
             .set_file_name(format!(
@@ -53,7 +53,7 @@ impl Controller {
     /// File → Import to Library → OpenPresenter Deck…: adds `.opd` files to
     /// the library, after choosing a category.
     pub fn file_import_deck(&mut self) {
-        let Some(paths) = rfd::FileDialog::new()
+        let Some(paths) = dialogs::FileDialog::new()
             .set_title("Import OpenPresenter decks")
             .add_filter("OpenPresenter deck", &[presentation_file::DECK_EXTENSION])
             .pick_files()
@@ -98,7 +98,7 @@ impl Controller {
                 return;
             }
         };
-        let Some(mut path) = rfd::FileDialog::new()
+        let Some(mut path) = dialogs::FileDialog::new()
             .set_title("Export Library")
             .add_filter(
                 "OpenPresenter library",
@@ -163,7 +163,7 @@ impl Controller {
         if self.database().is_none() {
             return;
         }
-        let Some(path) = rfd::FileDialog::new()
+        let Some(path) = dialogs::FileDialog::new()
             .set_title("Import Library")
             .add_filter(
                 "OpenPresenter library",

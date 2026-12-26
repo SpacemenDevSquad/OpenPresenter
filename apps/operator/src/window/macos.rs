@@ -7,7 +7,8 @@
 //! Bring All to Front and the list of windows. And AppKit's own "Enter
 //! Full Screen" item, which it would otherwise add to the View menu, is
 //! turned off; our Window menu has that item instead (the owner's
-//! design).
+//! design). On Catalina, the menu bar is also set again once it is
+//! ready, or a second app menu shows until the app is switched away from.
 //!
 //! Everything here runs on the main thread, which the `MainThreadMarker`
 //! checks.
@@ -57,9 +58,9 @@ pub fn register_window_menu() -> bool {
     };
     let app = NSApplication::sharedApplication(main_thread);
     // SAFETY: on the main thread (checked above), reading the main menu,
-    // finding an item by title, reading its submenu and setting the
-    // windows menu are plain AppKit property accesses. The menu objects are
-    // retained for as long as they are used here.
+    // finding an item by title, reading its submenu, and setting the
+    // windows menu and the main menu are plain AppKit property accesses.
+    // The menu objects are retained for as long as they are used here.
     unsafe {
         let Some(main_menu) = app.mainMenu() else {
             return false;
@@ -71,9 +72,22 @@ pub fn register_window_menu() -> bool {
             return false;
         };
         app.setWindowsMenu(Some(&window_menu));
+        // Catalina draws an app menu of its own while the app opens, before
+        // Slint sets ours, and keeps it beside ours (as a second Apple logo)
+        // until the app is switched away from. Setting the menu bar again
+        // makes it draw only ours. Once is enough.
+        if !MENU_BAR_REDRAWN.replace(true) {
+            app.setMainMenu(None);
+            app.setMainMenu(Some(&main_menu));
+        }
     }
     tracing::debug!("registered the Window menu with macOS");
     true
+}
+
+thread_local! {
+    /// Whether the menu bar has been set again after launch.
+    static MENU_BAR_REDRAWN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 // ---------------------------------------------------------------------------

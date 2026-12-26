@@ -36,6 +36,7 @@ scripture = { path = "crates/scripture" }
 https = { path = "crates/https" }
 macros = { path = "crates/macros" }
 network = { path = "crates/network" }
+dialogs = { path = "crates/dialogs" }
 
 # Text layout and drawing (slide-render). No fontconfig: we only use our
 # bundled font, so there is no system font scan at startup. See ADR-0002.
@@ -44,38 +45,50 @@ tiny-skia = { version = "0.12", default-features = false, features = ["std", "si
 
 # Output windows and GPU (apps/output only). winit stays on 0.30 until 0.31
 # leaves beta. Wayland window decorations are off: output windows are fullscreen.
+# pollster also waits for the dialogs crate's Linux file chooser.
 winit = { version = "0.30", default-features = false, features = ["rwh_06", "x11", "wayland", "wayland-dlopen"] }
 wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "dx12", "metal", "gles", "vulkan", "wgsl"] }
 pollster = "1"
 bytemuck = { version = "1", features = ["derive"] }
 keepawake = "0.6"
-# macOS only: raise the output window above the menu bar (ADR-0003), and
-# register the operator's Window menu (ADR-0015) and show pictures in menus
-# (ADR-0005). Same versions winit 0.30
-# already uses, so nothing new is compiled.
+# macOS only: raise the output window above the menu bar (ADR-0003),
+# register the operator's Window menu (ADR-0015), show pictures in menus
+# (ADR-0005), and the system's alerts and open and save panels (dialogs).
+# Same versions winit 0.30 already uses, so nothing new is compiled.
 objc2 = { version = "0.5", default-features = false, features = ["std"] }
-objc2-app-kit = { version = "0.2", default-features = false, features = ["std", "NSResponder", "NSControl", "NSButton", "NSView", "NSWindow", "NSScreen", "NSApplication", "NSMenu", "NSMenuItem", "NSEvent", "NSImage"] }
+objc2-app-kit = { version = "0.2", default-features = false, features = ["std", "NSResponder", "NSControl", "NSButton", "NSView", "NSWindow", "NSScreen", "NSApplication", "NSMenu", "NSMenuItem", "NSEvent", "NSImage", "NSAlert", "NSPanel", "NSSavePanel", "NSOpenPanel"] }
 objc2-foundation = { version = "0.2", default-features = false, features = ["std", "NSString", "NSDictionary", "NSValue", "NSUserDefaults", "NSThread", "NSArray", "NSGeometry", "NSURL", "NSNotification", "NSEnumerator"] }
 # Where the mouse is when a file is dropped on the operator window
 # (ADR-0006): GetCursorPos. Already in the build through other libraries.
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+# The dialogs crate's file dialogs and message window on Windows, with
+# typed COM, so they need less `unsafe` than with windows-sys. Already in
+# the build through other libraries.
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging", "Win32_UI_Controls", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_Graphics_Gdi", "Win32_Graphics_Dwm", "Win32_Graphics_Direct2D", "Win32_Graphics_Direct2D_Common", "Win32_Graphics_DirectWrite", "Win32_Graphics_Dxgi_Common"] }
+# Points and transforms for drawing the message window with Direct2D: the
+# windows crate's own, which it doesn't pass on.
+windows-numerics = "0.3"
 
 # Serialization for the protocol, files and the database.
 serde = { version = "1", features = ["derive"] }
+
+# The dialogs crate's open and save dialogs on Linux, through the desktop's
+# file chooser portal. 0.13, whose zbus (5) and async-io runtime Slint
+# already brings for screen readers, so only ashpd itself is new.
+ashpd = { version = "0.13", default-features = false, features = ["async-io", "file_chooser"] }
 
 # Protocol and local socket (ADR-0001)
 interprocess = "2"
 serde_json = "1"
 
-# Operator UI (apps/operator only). Slint under its GPL-3.0-only option;
-# rfd shows the OS's native open/save dialogs. See ADR-0001.
+# Operator UI (apps/operator only). Slint under its GPL-3.0-only option.
+# See ADR-0001.
 # Without the system tray, which nothing uses (on Linux it also brings ksni).
 slint = { version = "1.19", default-features = false, features = ["std", "backend-default", "renderer-femtovg", "renderer-software", "accessibility", "compat-1-2"] }
 slint-build = "1.19"
 # Clicks through the real UI in tests, with no window (tests only). Its
 # version goes with slint's.
 i-slint-backend-testing = "1.19"
-rfd = "0.18"
 # Hotkeys that run macros while another app is in front (ADR-0015).
 global-hotkey = "0.10"
 # The local time of day, for timers counting down to one (ADR-0014). Already

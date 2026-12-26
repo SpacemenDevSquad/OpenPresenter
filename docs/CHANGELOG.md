@@ -100,9 +100,13 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 - **A library from 0.14 or earlier is set aside** in the same way: pictures now keep their file names, which needs a change to its tables.
 - **Playlists, decks, libraries and bundles have a new format** (version 2). Files saved by earlier pre-releases don't open. The library on your computer stays.
 - Intel Macs now need only macOS 10.15 Catalina. Apple Silicon needs macOS 11.
+- **Messages** show OpenPresenter's logo, or a warning sign with the logo on it. On Windows and Linux they are in the UI theme.
 
 ### Fixed
 
+- **The app icon on macOS:** its screen filled most of the square. It is now the logo's size again, and centered.
+- **macOS 10.15 Catalina:** OpenPresenter wouldn't open, because its file dialogs needed macOS 11.
+- **A second Apple logo in Catalina's menu bar** at launch, until another app was clicked.
 - **Restoring a bad backup:** a damaged one, or one from an earlier build, is now refused with a message before OpenPresenter quits, and the library stays as it was. One from an earlier build used to be restored and then set aside, leaving an empty library.
 - **Stuck on "Starting output…" with high CPU** when an older output engine was still running: the window tried to reconnect without pause and filled the log.
 - **Settings' sidebar** scrolls when the window is too low for it.

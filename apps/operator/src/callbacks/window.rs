@@ -24,11 +24,5 @@ pub(super) fn connect(ui: &AppWindow) {
         }
     });
     app_actions.on_redo(|| with_controller(|c| c.redo()));
-    app_actions.on_quit_requested(|| {
-        let mut quit = false;
-        with_controller(|c| quit = c.quit());
-        if quit {
-            let _ = slint::quit_event_loop();
-        }
-    });
+    app_actions.on_quit_requested(|| with_controller(|c| c.quit()));
 }

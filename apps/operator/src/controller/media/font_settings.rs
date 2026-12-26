@@ -1,7 +1,7 @@
 //! Settings → Media: the folder of fonts that came inside files (ADR-0002).
 
 use crate::controller::Controller;
-use crate::controller::media::folders::{ask_to_purge, folder_size, format_size, open_folder};
+use crate::controller::media::folders::{folder_size, format_size, open_folder};
 use crate::controller::window::show_error;
 use crate::ui;
 use database::DesignKind;
@@ -30,13 +30,16 @@ impl Controller {
     /// doesn't have open. Reading every deck and font takes a moment, so
     /// it happens off the window thread.
     pub fn purge_fonts(&mut self) {
-        if !ask_to_purge(
+        self.ask_to_purge(
             "Purge unused fonts?",
             "Fonts that no library deck and not the open playlist use are deleted. Saved \
              playlists that use one show Noto Sans instead.",
-        ) {
-            return;
-        }
+            Self::purge_fonts_now,
+        );
+    }
+
+    /// Purges, once the user agreed.
+    fn purge_fonts_now(&mut self) {
         let Ok(folder) = database::fonts_folder() else {
             return;
         };

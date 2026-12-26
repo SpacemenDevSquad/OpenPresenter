@@ -1,16 +1,14 @@
 //! Before anything opens the library (ADR-0004): finishes moving it or
 //! restoring a backup, and asks what to do if its folder isn't there.
 
+use crate::messages::{self, Answer, Level, Message, three};
 use crate::opening::restart;
 use database::{LibraryChange, Place};
 use std::path::Path;
+use std::rc::Rc;
 
-const TRY_AGAIN: &str = "Try Again";
-const CHOOSE_ANOTHER: &str = "Choose Another…";
-const QUIT: &str = "Quit";
-const CHOOSE_FOLDER: &str = "Choose Folder…";
-const USE_DEFAULT: &str = "Use Default Folder";
-const BACK: &str = "Back";
+/// Told whether the library's folder is there now (false: quit).
+type Done = Box<dyn FnOnce(bool)>;
 
 /// The library can be opened.
 pub(crate) struct Ready {
@@ -49,7 +47,9 @@ pub(crate) fn get_ready() -> Option<Ready> {
             Some(Err("The output is still running.".into()))
         };
     }
-    if place.missing_folder().is_some() && !in_event_loop(move || ask_until_found(&place)) {
+    if place.missing_folder().is_some()
+        && !in_event_loop(move |done| ask_until_found(Rc::new(place), done))
+    {
         return None;
     }
     Some(ready)
@@ -57,12 +57,14 @@ pub(crate) fn get_ready() -> Option<Ready> {
 
 /// Runs `ask` as the window's own dialogs run, though no window is open
 /// yet: inside an event loop, here one that ends with the answer.
-fn in_event_loop(ask: impl FnOnce() -> bool + 'static) -> bool {
-    let answer = std::rc::Rc::new(std::cell::Cell::new(false));
+fn in_event_loop(ask: impl FnOnce(Done) + 'static) -> bool {
+    let answer = Rc::new(std::cell::Cell::new(false));
     let given = answer.clone();
     slint::Timer::single_shot(std::time::Duration::ZERO, move || {
-        given.set(ask());
-        let _ = slint::quit_event_loop();
+        ask(Box::new(move |found| {
+            given.set(found);
+            let _ = slint::quit_event_loop();
+        }));
     });
     if let Err(error) = slint::run_event_loop_until_quit() {
         eprintln!("error: could not ask about the library: {error}");
@@ -72,86 +74,70 @@ fn in_event_loop(ask: impl FnOnce() -> bool + 'static) -> bool {
 }
 
 /// Asks until the library's folder is there. Nothing is made or deleted
-/// before the user decides. False: quit.
-fn ask_until_found(place: &Place) -> bool {
-    while let Some(folder) = place.missing_folder() {
-        let choice = ask(
-            "The library isn't there",
-            &format!(
-                "{}\n\nIf it is on another drive, connect it and try again.",
-                folder.display()
-            ),
-            [TRY_AGAIN, CHOOSE_ANOTHER, QUIT],
-        );
-        match choice.as_deref() {
-            Some(TRY_AGAIN) => {}
-            Some(CHOOSE_ANOTHER) => choose_another(place),
-            _ => return false,
+/// before the user decides.
+fn ask_until_found(place: Rc<Place>, done: Done) {
+    let Some(folder) = place.missing_folder() else {
+        return done(true);
+    };
+    let message = Message::new(
+        Level::Warning,
+        "The library isn't there",
+        format!(
+            "{}\n\nIf it is on another drive, connect it and try again.",
+            folder.display()
+        ),
+    )
+    .with_buttons(three("Try Again", "Choose Another…", "Quit"));
+    messages::ask(message, move |answer| match answer {
+        Answer::First => ask_until_found(place, done),
+        Answer::Second => {
+            let again = place.clone();
+            choose_another(&place, move || ask_until_found(again, done));
         }
-    }
-    true
+        Answer::Third => done(false),
+    });
 }
 
-fn choose_another(place: &Place) {
-    let choice = ask(
+/// Offers another folder; `back` asks again, whatever was chosen.
+fn choose_another(place: &Rc<Place>, back: impl FnOnce() + 'static) {
+    let message = Message::new(
+        Level::Warning,
         "Use another library folder?",
         "The default folder starts with an empty library if there is none in it.",
-        [CHOOSE_FOLDER, USE_DEFAULT, BACK],
-    );
-    let folder = match choice.as_deref() {
-        Some(CHOOSE_FOLDER) => {
-            let Some(picked) = rfd::FileDialog::new()
+    )
+    .with_buttons(three("Choose Folder…", "Use Default Folder", "Back"));
+    let place = place.clone();
+    messages::ask(message, move |answer| {
+        let folder = match answer {
+            Answer::First => dialogs::FileDialog::new()
                 .set_title("Choose the library's folder")
                 .pick_folder()
-            else {
-                return;
+                .map(|picked| place.library_folder_in(&picked)),
+            Answer::Second => Some(place.default_folder().to_path_buf()),
+            Answer::Third => None,
+        };
+        if let Some(folder) = folder {
+            let chosen = if folder == place.default_folder() {
+                place.choose(&folder)
+            } else {
+                use_library(&place, &folder)
             };
-            place.library_folder_in(&picked)
+            if let Err(error) = chosen {
+                messages::tell(Level::Error, "Couldn't use this folder", &error.to_string());
+            }
         }
-        Some(USE_DEFAULT) => place.default_folder().to_path_buf(),
-        _ => return,
-    };
-    let chosen = if folder == place.default_folder() {
-        place.choose(&folder)
-    } else {
-        use_library(place, &folder)
-    };
-    if let Err(error) = chosen {
-        tell("Couldn't use this folder", &error.to_string());
-    }
+        back();
+    });
 }
 
 fn use_library(place: &Place, folder: &Path) -> Result<(), database::DbError> {
     if place.library_in(folder)? {
         return place.choose(folder);
     }
-    tell(
+    messages::tell(
+        Level::Error,
         "There is no library in this folder",
         "Choose the folder with openpresenter.db in it.",
     );
     Ok(())
-}
-
-/// A question with three answers; the one chosen, if any.
-fn ask(title: &str, text: &str, answers: [&str; 3]) -> Option<String> {
-    let [first, second, third] = answers.map(String::from);
-    let answer = rfd::MessageDialog::new()
-        .set_level(rfd::MessageLevel::Warning)
-        .set_title(title)
-        .set_description(text)
-        .set_buttons(rfd::MessageButtons::YesNoCancelCustom(first, second, third))
-        .show();
-    match answer {
-        rfd::MessageDialogResult::Custom(choice) => Some(choice),
-        _ => None,
-    }
-}
-
-fn tell(title: &str, text: &str) {
-    rfd::MessageDialog::new()
-        .set_level(rfd::MessageLevel::Error)
-        .set_title(title)
-        .set_description(text)
-        .set_buttons(rfd::MessageButtons::Ok)
-        .show();
 }

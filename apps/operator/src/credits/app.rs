@@ -11,10 +11,10 @@ pub const THE_APP: &[Credit] = &[
         "https://github.com/kotauskas/interprocess",
     ),
     credit(
-        "rfd",
-        "Open and save dialogs",
+        "ashpd",
+        "Open and save dialogs on Linux",
         "MIT",
-        "https://github.com/PolyMeilex/rfd",
+        "https://github.com/bilelmoussaoui/ashpd",
     ),
     credit(
         "global-hotkey",
@@ -84,13 +84,13 @@ pub const THE_APP: &[Credit] = &[
     ),
     credit(
         "objc2",
-        "macOS windows and menus",
+        "macOS windows, menus and dialogs",
         "MIT",
         "https://github.com/madsmtm/objc2",
     ),
     credit(
-        "windows-sys",
-        "Windows windows",
+        "windows, windows-numerics and windows-sys",
+        "Windows windows and dialogs",
         MIT_APACHE,
         "https://github.com/microsoft/windows-rs",
     ),

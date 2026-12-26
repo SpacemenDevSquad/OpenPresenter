@@ -1,7 +1,7 @@
 //! Settings → Media: the sounds' folder (ADR-0012).
 
 use crate::controller::Controller;
-use crate::controller::media::folders::{ask_to_purge, folder_size, format_size, open_folder};
+use crate::controller::media::folders::{folder_size, format_size, open_folder};
 use crate::ui;
 use protocol::Command;
 use slint::ComponentHandle;
@@ -28,13 +28,16 @@ impl Controller {
     /// operator doesn't have open or is converting. Sounds stay until then,
     /// like videos, since a saved playlist may still need one.
     pub fn purge_sounds(&mut self) {
-        if !ask_to_purge(
+        self.ask_to_purge(
             "Purge unused sounds?",
             "Sounds that no library deck and not the open playlist use are deleted. Saved \
              playlists that use one stay silent until it is added again.",
-        ) {
-            return;
-        }
+            Self::purge_sounds_now,
+        );
+    }
+
+    /// Purges, once the user agreed.
+    fn purge_sounds_now(&mut self) {
         let Some(database) = self.database() else {
             return;
         };

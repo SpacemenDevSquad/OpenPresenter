@@ -151,15 +151,17 @@ impl Controller {
     pub(crate) fn update_ready_now(&mut self) {
         self.update_installing(true);
         self.update_state.restart = true;
-        if self.quit_now() {
-            let _ = slint::quit_event_loop();
-        } else {
+        self.quit_now(|controller, quit| {
+            if quit {
+                let _ = slint::quit_event_loop();
+                return;
+            }
             // Kept working: it installs at quit instead.
-            self.update_state.restart = false;
-            if let Some(ui) = self.ui.upgrade() {
+            controller.update_state.restart = false;
+            if let Some(ui) = controller.ui.upgrade() {
                 ui.global::<ui::UpdateDialog>().set_open(false);
             }
-        }
+        });
     }
 
     fn update_failed(&mut self, error: String, now: bool) {

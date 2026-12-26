@@ -23,7 +23,7 @@ const MAX_LISTED_PROBLEMS: usize = 12;
 impl Controller {
     /// File → Import to Library → ProPresenter Library Folder….
     pub fn file_import_propresenter_folder(&mut self) {
-        let Some(folder) = rfd::FileDialog::new()
+        let Some(folder) = dialogs::FileDialog::new()
             .set_title("Import a ProPresenter library folder")
             .pick_folder()
         else {
@@ -34,7 +34,7 @@ impl Controller {
 
     /// File → Import to Library → ProPresenter Songs….
     pub fn file_import_propresenter_songs(&mut self) {
-        let Some(paths) = rfd::FileDialog::new()
+        let Some(paths) = dialogs::FileDialog::new()
             .set_title("Import ProPresenter songs")
             .add_filter("ProPresenter song", &["pro"])
             .pick_files()
@@ -108,10 +108,15 @@ impl Controller {
 
     /// File → Import Playlist → ProPresenter Playlist….
     pub fn file_import_propresenter_playlist(&mut self) {
-        if !self.confirm_discard() {
-            return;
-        }
-        let Some(path) = rfd::FileDialog::new()
+        self.confirm_discard(|controller, go_on| {
+            if go_on {
+                controller.choose_propresenter_playlist();
+            }
+        });
+    }
+
+    fn choose_propresenter_playlist(&mut self) {
+        let Some(path) = dialogs::FileDialog::new()
             .set_title("Import a ProPresenter playlist")
             .add_filter("ProPresenter playlist", &["proplaylist"])
             .pick_file()
@@ -170,10 +175,5 @@ fn report_problems(title: &str, problems: &[String]) {
             problems.len() - MAX_LISTED_PROBLEMS
         ));
     }
-    rfd::MessageDialog::new()
-        .set_level(rfd::MessageLevel::Warning)
-        .set_title(title)
-        .set_description(message.join("\n"))
-        .set_buttons(rfd::MessageButtons::Ok)
-        .show();
+    crate::messages::tell(crate::messages::Level::Warning, title, &message.join("\n"));
 }

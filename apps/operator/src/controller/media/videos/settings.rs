@@ -1,7 +1,7 @@
 //! Settings → Media: the video settings and the videos' folder.
 
 use crate::controller::Controller;
-use crate::controller::media::folders::{ask_to_purge, folder_size, format_size, open_folder};
+use crate::controller::media::folders::{folder_size, format_size, open_folder};
 use crate::ui;
 use protocol::Command;
 use slint::ComponentHandle;
@@ -129,13 +129,16 @@ impl Controller {
             );
             return;
         }
-        if !ask_to_purge(
+        self.ask_to_purge(
             "Purge unused videos?",
             "Videos that no library deck and not the open playlist use are deleted. Saved \
              playlists that use one show a placeholder until it is added again.",
-        ) {
-            return;
-        }
+            Self::purge_videos_now,
+        );
+    }
+
+    /// Purges, once the user agreed.
+    fn purge_videos_now(&mut self) {
         let old_copies = std::mem::take(&mut self.conversions.old_copies);
         let Some(database) = self.database() else {
             return;

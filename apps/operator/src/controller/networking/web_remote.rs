@@ -6,6 +6,7 @@
 use crate::controller::media::folders::{folder_size, format_size};
 use crate::controller::window::show_error;
 use crate::controller::{Controller, with_controller_later};
+use crate::messages::{Answer, Level, Message, two};
 use crate::ui;
 use network::web_remote::{self, Progress, Release, WebRemoteError};
 use slint::ComponentHandle;
@@ -149,9 +150,23 @@ impl Controller {
     /// Delete…: after asking, deletes the Web Remote's files and stops
     /// hosting them.
     pub fn delete_web_remote(&mut self) {
-        if self.network.fetching_web_remote || !ask_to_delete() {
+        if self.network.fetching_web_remote {
             return;
         }
+        let message = Message::new(
+            Level::Warning,
+            "Delete the Web Remote?",
+            "Devices can't open it until it is downloaded again.",
+        )
+        .with_buttons(two("Delete", "Cancel"));
+        self.ask(message, |controller, answer| {
+            if answer == Answer::First {
+                controller.web_remote_deleted();
+            }
+        });
+    }
+
+    fn web_remote_deleted(&mut self) {
         let Some(folder) = self.web_files() else {
             return;
         };
@@ -189,18 +204,17 @@ impl Controller {
     }
 
     fn offer_web_remote(&mut self, release: &Release) {
-        let answer = rfd::MessageDialog::new()
-            .set_level(rfd::MessageLevel::Info)
-            .set_title(format!("Web Remote {} is out", release.version))
-            .set_description("Download it now?")
-            .set_buttons(rfd::MessageButtons::OkCancelCustom(
-                "Download".into(),
-                "Later".into(),
-            ))
-            .show();
-        if matches!(answer, rfd::MessageDialogResult::Custom(choice) if choice == "Download") {
-            self.fetch_web_remote();
-        }
+        let message = Message::new(
+            Level::Information,
+            format!("Web Remote {} is out", release.version),
+            "Download it now?",
+        )
+        .with_buttons(two("Download", "Later"));
+        self.ask(message, |controller, answer| {
+            if answer == Answer::First {
+                controller.fetch_web_remote();
+            }
+        });
     }
 
     /// Shows the Web Remote's version, size and switches.
@@ -283,20 +297,6 @@ pub(crate) fn fetch_problem(error: &WebRemoteError) -> String {
         WebRemoteError::Damaged(_) => "The download wasn't a Web Remote.".to_owned(),
         WebRemoteError::Files(error) => format!("Couldn't save the Web Remote: {error}"),
     }
-}
-
-/// Asks before deleting; true when the user chose Delete.
-fn ask_to_delete() -> bool {
-    let answer = rfd::MessageDialog::new()
-        .set_level(rfd::MessageLevel::Warning)
-        .set_title("Delete the Web Remote?")
-        .set_description("Devices can't open it until it is downloaded again.")
-        .set_buttons(rfd::MessageButtons::OkCancelCustom(
-            "Delete".into(),
-            "Cancel".into(),
-        ))
-        .show();
-    matches!(answer, rfd::MessageDialogResult::Custom(choice) if choice == "Delete")
 }
 
 #[cfg(test)]

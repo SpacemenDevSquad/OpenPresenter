@@ -12,6 +12,9 @@ The window people work in: it builds presentations and playlists, edits slides a
 | [`src/connection.rs`](src/connection.rs) | Keeps the link to the output engine up, on a thread of its own, and starts the engine if it isn't running. |
 | [`src/connection/version_check.rs`](src/connection/version_check.rs) | What a failed handshake means: an old engine making way, a broken install, or an engine too old to answer. |
 | [`src/previews.rs`](src/previews.rs) | Draws the small pictures of slides on a background thread, and measures text there. |
+| [`src/messages/mod.rs`](src/messages/mod.rs) | Messages that tell or ask something; what comes after the answer runs in a callback, since on Linux nothing waits for it. |
+| [`src/messages/linux.rs`](src/messages/linux.rs) | Linux: shows messages one at a time in the window's own dialog, or in a window of their own before it opens. |
+| [`src/messages/look.rs`](src/messages/look.rs) | Windows: gives the dialogs crate the UI theme's colors and font. |
 | [`src/hotkeys.rs`](src/hotkeys.rs) | Registers the keys that run macros, even while another app is in front. |
 | [`src/credits/mod.rs`](src/credits/mod.rs) | Lists the projects and fonts shown in Settings → Credits, with their licenses, under their headings. |
 | [`src/credits/libraries.rs`](src/credits/libraries.rs) | The libraries that draw, read and save. |
@@ -389,6 +392,7 @@ The questions that appear over the window.
 | [`ui/dialogs/stored_media.slint`](ui/dialogs/stored_media.slint) | Choose a stored picture, video or sound (tiles three in a row, or names, with a search box), or import one from the computer's files. |
 | [`ui/dialogs/theme.slint`](ui/dialogs/theme.slint) | Choose a theme. |
 | [`ui/dialogs/update.slint`](ui/dialogs/update.slint) | An update was found, and how far it is. |
+| [`ui/dialogs/message.slint`](ui/dialogs/message.slint) | A message on Linux: over the window, or in its own window before it opens. |
 
 ## `ui/show/`
 

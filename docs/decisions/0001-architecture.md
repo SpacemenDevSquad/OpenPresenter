@@ -29,7 +29,7 @@
 | The output crashes | The operator restarts it within about a second, on the same slide |
 | Esc, ⌘Q or a window close on an output window | Ignored: a stray key must not darken the projector |
 
-**Stack.** Stable Rust (minimum 1.95, for Slint). Slint under its GPL-3.0-only option, so the operator as distributed is effectively GPL-3.0-only; the project is GPL-3.0-or-later. `rfd` gives native file dialogs. Library crates use `thiserror`, the programs `anyhow`. `cargo deny` enforces compatible licenses.
+**Stack.** Stable Rust (minimum 1.95, for Slint). Slint under its GPL-3.0-only option, so the operator as distributed is effectively GPL-3.0-only; the project is GPL-3.0-or-later. The `dialogs` crate gives the system's open and save dialogs, and messages with the app's logo: AppKit on macOS, Win32 on Windows (drawn in the app's theme), the desktop portal and a Slint dialog on Linux. It replaced `rfd`, which needed macOS 11. Library crates use `thiserror`, the programs `anyhow`. `cargo deny` enforces compatible licenses.
 
 **Words.** A **deck** is any group of slides: a song, sermon notes, a PowerPoint. "Song" is used only where it means music.
 

@@ -1,0 +1,29 @@
+[package]
+name = "dialogs"
+description = "The system's own dialogs: messages, and choosing files and folders to open or save."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+tracing.workspace = true
+objc2.workspace = true
+objc2-app-kit.workspace = true
+objc2-foundation.workspace = true
+
+[target.'cfg(target_os = "windows")'.dependencies]
+tracing.workspace = true
+windows.workspace = true
+windows-numerics.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+tracing.workspace = true
+ashpd.workspace = true
+pollster.workspace = true
+
+[lints]
+workspace = true

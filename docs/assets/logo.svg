@@ -1,17 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="OpenPresenter logo">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#3B6BFF"/>
-      <stop offset="1" stop-color="#8B5CF6"/>
-    </linearGradient>
-  </defs>
-  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
-  <!-- screen -->
-  <rect x="22" y="28" width="84" height="54" rx="7" fill="#FFFFFF"/>
-  <!-- lyric lines -->
-  <rect x="34" y="42" width="60" height="7" rx="3.5" fill="#3B6BFF"/>
-  <rect x="42" y="56" width="44" height="7" rx="3.5" fill="#8B5CF6"/>
-  <!-- stand -->
-  <rect x="60" y="82" width="8" height="14" fill="#FFFFFF"/>
-  <rect x="42" y="94" width="44" height="7" rx="3.5" fill="#FFFFFF"/>
-</svg>
+<svg height="128" viewBox="0 0 128 128" width="128" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><linearGradient id="a" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#3b6bff"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient><rect fill="url(#a)" height="120" rx="28" width="120" x="4" y="4"/><rect fill="#fff" height="54" rx="7" width="84" x="22" y="27.5"/><rect fill="#3b6bff" height="7" rx="3.5" width="60" x="34" y="41.5"/><rect fill="#8b5cf6" height="7" rx="3.5" width="44" x="42" y="55.5"/><g fill="#fff"><path d="m60 81.5h8v14h-8z"/><rect height="7" rx="3.5" width="44" x="42" y="93.5"/></g></svg>

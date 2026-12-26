@@ -27,6 +27,7 @@ mod connection;
 mod controller;
 mod credits;
 mod hotkeys;
+mod messages;
 mod opening;
 mod previews;
 mod startup;
