@@ -13,6 +13,7 @@ impl PlaylistSource for Echo {
 fn playlist() -> Playlist {
     Playlist {
         id: "abc".into(),
+        name: "Sunday.opp".into(),
         fingerprint: "f".into(),
         ccli_license: Some(7),
         data: Arc::from(&b"slides"[..]),
@@ -53,6 +54,7 @@ fn the_offer_lists_the_pieces_and_their_sizes() {
     let offered = serde_json::to_value(offer(&PlaylistOffer::Saved(playlist()))).expect("writes");
     assert_eq!(offered["type"], "playlist");
     assert_eq!(offered["playlist"]["id"], "abc");
+    assert_eq!(offered["playlist"]["name"], "Sunday.opp");
     assert_eq!(offered["playlist"]["size"], 6);
     assert_eq!(offered["playlist"]["ccli_license"], 7);
     assert_eq!(offered["playlist"]["items"][0]["name"], "image/1");
@@ -89,6 +91,7 @@ fn controllers_are_offered_the_playlist_and_fetch_its_pieces() {
 
     let open = || Playlist {
         id: "abc".into(),
+        name: "Sunday.opp".into(),
         fingerprint: "f".into(),
         ccli_license: None,
         data: Arc::from(&b"slides"[..]),
@@ -116,6 +119,12 @@ fn controllers_are_offered_the_playlist_and_fetch_its_pieces() {
         (&missing["type"], &missing["name"]),
         (&"missing".into(), &"image/2".into())
     );
+    // Saved as another file: the same slides, but a new name to show.
+    server.set_playlist(PlaylistOffer::Saved(Playlist {
+        name: "Evening.opp".into(),
+        ..open()
+    }));
+    assert_eq!(tablet.hear()["playlist"]["name"], "Evening.opp");
 
     server.set_controls(crate::Controls {
         live: crate::LiveSlide {

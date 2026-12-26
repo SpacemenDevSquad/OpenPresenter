@@ -52,7 +52,7 @@ impl Controller {
             return;
         }
         self.network.playlist_generation += 1;
-        let Some((_, presentation)) = self.network.remote_copy.clone() else {
+        let Some((file, presentation)) = self.network.remote_copy.clone() else {
             let offer = if self.presentation.slide_count() == 0 {
                 PlaylistOffer::Nothing
             } else {
@@ -65,7 +65,7 @@ impl Controller {
         let gathering = std::thread::Builder::new()
             .name("remote-playlist".into())
             .spawn(move || {
-                let playlist = gather(&presentation, ccli_license, open_database());
+                let playlist = gather(&presentation, &file, ccli_license, open_database());
                 crate::controller::with_controller_later(move |controller| {
                     if generation == controller.network.playlist_generation {
                         let id = playlist.as_ref().map(|playlist| playlist.id.clone());
@@ -155,10 +155,11 @@ impl PlaylistSource for LibraryPieces {
     }
 }
 
-/// `presentation` as remotes are offered it, its pieces read from
-/// `database`; `None` when it has no slides.
+/// `presentation`, saved as `file`, as remotes are offered it, its pieces
+/// read from `database`; `None` when it has no slides.
 pub(crate) fn gather(
     presentation: &Presentation,
+    file: &Path,
     ccli_license: Option<u32>,
     database: Option<Database>,
 ) -> Option<Playlist> {
@@ -218,6 +219,10 @@ pub(crate) fn gather(
     }
     Some(Playlist {
         id: hasher.finish().as_str().to_string(),
+        name: file
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default(),
         fingerprint: model::DATA_FINGERPRINT.to_string(),
         ccli_license,
         data,

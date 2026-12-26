@@ -16,6 +16,8 @@ const PIECE_MARK: u8 = 0;
 pub struct Playlist {
     /// Names this playlist and everything in it: a new one is a new id.
     pub id: String,
+    /// Its file's name, shown while its pieces download.
+    pub name: String,
     /// The data fingerprint of the types it was encoded with: a device
     /// draws the slides only if its renderer has the same.
     pub fingerprint: String,
@@ -40,12 +42,14 @@ pub enum PlaylistOffer {
 }
 
 impl PlaylistOffer {
-    /// The same as `other` for remotes: the same state, playlist and CCLI
-    /// license.
+    /// The same as `other` for remotes: the same state, playlist, name and
+    /// CCLI license.
     fn same_as(&self, other: &PlaylistOffer) -> bool {
         match (self, other) {
             (Self::Saved(current), Self::Saved(new)) => {
-                current.id == new.id && current.ccli_license == new.ccli_license
+                current.id == new.id
+                    && current.name == new.name
+                    && current.ccli_license == new.ccli_license
             }
             (Self::Nothing, Self::Nothing) | (Self::Unsaved, Self::Unsaved) => true,
             _ => false,
@@ -89,6 +93,7 @@ pub(crate) fn offer(offered: &PlaylistOffer) -> Reply {
         unsaved: matches!(offered, PlaylistOffer::Unsaved),
         playlist: playlist.map(|playlist| PlaylistReply {
             id: playlist.id.clone(),
+            name: playlist.name.clone(),
             fingerprint: playlist.fingerprint.clone(),
             ccli_license: playlist.ccli_license,
             size: playlist.data.len() as u64,

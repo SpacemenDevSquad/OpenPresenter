@@ -155,6 +155,7 @@ pub(crate) struct TimerReply {
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub(crate) struct PlaylistReply {
     pub(crate) id: String,
+    pub(crate) name: String,
     pub(crate) fingerprint: String,
     pub(crate) ccli_license: Option<u32>,
     /// The playlist's own size in bytes (the piece named `playlist`).

@@ -3,6 +3,7 @@ use database::Database;
 use model::{
     Element, ImageBox, ImageId, ImageKind, Item, Presentation, Slide, SlideSize, StoredImage,
 };
+use std::path::Path;
 
 const SIZE: SlideSize = SlideSize::WIDESCREEN;
 
@@ -40,9 +41,16 @@ fn library() -> Database {
 #[test]
 fn remotes_get_the_slides_pictures_and_fonts_they_need() {
     let playlist_bytes = postcard::to_allocvec(&playlist()).expect("encodes");
-    let offered = gather(&playlist(), Some(7), Some(library())).expect("has slides");
+    let offered = gather(
+        &playlist(),
+        Path::new("/church/Sunday.opp"),
+        Some(7),
+        Some(library()),
+    )
+    .expect("has slides");
     assert_eq!(&*offered.data, &playlist_bytes[..]);
     assert_eq!(offered.ccli_license, Some(7));
+    assert_eq!(offered.name, "Sunday.opp");
     assert_eq!(offered.fingerprint, model::DATA_FINGERPRINT);
 
     let image = format!("image/{}", picture().id.as_str());
@@ -75,7 +83,7 @@ fn remotes_get_the_slides_pictures_and_fonts_they_need() {
 #[test]
 fn the_id_changes_only_with_the_playlist() {
     let id = |presentation: &Presentation| {
-        gather(presentation, None, Some(library()))
+        gather(presentation, Path::new("Sunday.opp"), None, Some(library()))
             .expect("has slides")
             .id
     };
@@ -84,7 +92,13 @@ fn the_id_changes_only_with_the_playlist() {
     edited.items[0].slides.push(Slide::default());
     assert_ne!(id(&edited), id(&playlist()));
     assert!(
-        gather(&Presentation::default(), None, None).is_none(),
+        gather(
+            &Presentation::default(),
+            Path::new("Sunday.opp"),
+            None,
+            None
+        )
+        .is_none(),
         "no slides"
     );
 }
