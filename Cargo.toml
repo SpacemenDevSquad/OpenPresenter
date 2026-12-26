@@ -49,12 +49,12 @@ wgpu = { version = "30", default-features = false, features = ["std", "parking_l
 pollster = "1"
 bytemuck = { version = "1", features = ["derive"] }
 keepawake = "0.6"
-# macOS only: raise the output window above the menu bar (ADR-0003), and
-# register the operator's Window menu (ADR-0015) and show pictures in menus
-# (ADR-0005). Same versions winit 0.30
-# already uses, so nothing new is compiled.
+# macOS only: raise the output window above the menu bar (ADR-0003),
+# register the operator's Window menu (ADR-0015), show pictures in menus
+# (ADR-0005), and the system's alerts and open and save panels (dialogs).
+# Same versions winit 0.30 already uses, so nothing new is compiled.
 objc2 = { version = "0.5", default-features = false, features = ["std"] }
-objc2-app-kit = { version = "0.2", default-features = false, features = ["std", "NSResponder", "NSControl", "NSButton", "NSView", "NSWindow", "NSScreen", "NSApplication", "NSMenu", "NSMenuItem", "NSEvent", "NSImage"] }
+objc2-app-kit = { version = "0.2", default-features = false, features = ["std", "NSResponder", "NSControl", "NSButton", "NSView", "NSWindow", "NSScreen", "NSApplication", "NSMenu", "NSMenuItem", "NSEvent", "NSImage", "NSAlert", "NSPanel", "NSSavePanel", "NSOpenPanel"] }
 objc2-foundation = { version = "0.2", default-features = false, features = ["std", "NSString", "NSDictionary", "NSValue", "NSUserDefaults", "NSThread", "NSArray", "NSGeometry", "NSURL", "NSNotification", "NSEnumerator"] }
 # Where the mouse is when a file is dropped on the operator window
 # (ADR-0006): GetCursorPos. Already in the build through other libraries.
