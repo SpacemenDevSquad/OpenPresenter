@@ -217,6 +217,7 @@ The network server and the remote's side of OpenPresenter are built; the remote'
 | ✅ | Timers beside them, always a list: + adds one (a name, "For a length" or "Until a time of day", and Keep counting past zero); Start / Stop and Reset on each; right-click to edit or delete. Kept in the library, reset at each start |
 | ✅ | Macros use the quick menu's timers, and show them through classes (ADR-0014) |
 | ✅ | Settings → Timers: the timers in a box that scrolls, to make, change and delete them |
+| ⬜ | A search bar on the Settings page that finds a setting by name and jumps to it |
 | ✅ | Show the quick menu's timers on screens, or any slide or prop, without a macro: a text box's Config → Content → Timer (ADR-0010) |
 | ✅ | Redesign openpresenter.org to describe the features and help sell the app |
 
