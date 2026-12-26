@@ -9,13 +9,11 @@
 //! class's text to the output engine whenever its shown time changes
 //! (once a second).
 
-pub(crate) mod times;
-
 use super::super::Controller;
-use crate::controller::macros::runner;
-use crate::controller::macros::runner::actions::TimerDoes;
-use crate::controller::macros::timers::times::parse_length;
-use crate::controller::quick_timers::counting::{self, State};
+use macros::runner;
+use macros::runner::actions::TimerDoes;
+use macros::timers::counting::{self, State};
+use macros::timers::times::parse_length;
 use model::TextValue;
 use protocol::Command;
 use std::collections::HashMap;

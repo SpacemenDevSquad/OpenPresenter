@@ -18,10 +18,15 @@ impl SlideRenderer {
         text: &str,
         font_size: f32,
     ) -> Result<RenderedSlide, RenderError> {
-        let mut buffer = Buffer::new(
-            &mut self.font_system,
-            Metrics::relative(font_size, LINE_HEIGHT_SCALE),
-        );
+        let metrics = Metrics::relative(font_size, LINE_HEIGHT_SCALE);
+        // Without a single font there is nothing to shape it with.
+        if self.font_system.db().is_empty() {
+            return Err(RenderError::InvalidSize {
+                width: 0,
+                height: 0,
+            });
+        }
+        let mut buffer = Buffer::new(&mut self.font_system, metrics);
         buffer.set_wrap(Wrap::None);
         buffer.set_size(None, None);
         buffer.set_text(

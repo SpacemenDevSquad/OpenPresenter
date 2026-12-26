@@ -2,10 +2,10 @@
 
 use crate::controller::Controller;
 use crate::controller::library::dialogs::Pending;
-use crate::controller::macros::canvas::Canvas;
 use crate::controller::macros::state::{Dialog, Entry};
 use crate::ui::{MacroEntry, Macros};
 use database::MacroId;
+use macros::canvas::Canvas;
 use model::{Macro, MacroSymbol};
 use slint::{ComponentHandle, ModelRc, VecModel};
 
@@ -359,5 +359,6 @@ impl Controller {
         macros.set_selected(selected);
         macros.set_has_macro(self.macros.selected.is_some());
         self.show_hotkeys();
+        self.send_controls();
     }
 }

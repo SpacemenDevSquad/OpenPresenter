@@ -161,9 +161,7 @@ impl Controller {
                         ControlFlow::Continue(())
                     }),
                 };
-                let _ = slint::invoke_from_event_loop(move || {
-                    crate::controller::with_controller(|c| c.backup_ended(result, left));
-                });
+                crate::controller::with_controller_later(move |c| c.backup_ended(result, left));
             });
         if let Err(error) = spawned {
             self.backups.running = false;
@@ -222,9 +220,7 @@ impl Controller {
             .spawn(move || {
                 let mut progress = report_progress(stopped);
                 let result = database::make_backup(&library, &folder, keep, &mut progress);
-                let _ = slint::invoke_from_event_loop(move || {
-                    crate::controller::with_controller(|c| c.last_backup_ended(result));
-                });
+                crate::controller::with_controller_later(move |c| c.last_backup_ended(result));
             });
         if spawned.is_err() {
             self.end_library_work();

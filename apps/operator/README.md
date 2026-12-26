@@ -13,7 +13,10 @@ The window people work in: it builds presentations and playlists, edits slides a
 | [`src/connection/version_check.rs`](src/connection/version_check.rs) | What a failed handshake means: an old engine making way, a broken install, or an engine too old to answer. |
 | [`src/previews.rs`](src/previews.rs) | Draws the small pictures of slides on a background thread, and measures text there. |
 | [`src/hotkeys.rs`](src/hotkeys.rs) | Registers the keys that run macros, even while another app is in front. |
-| [`src/credits.rs`](src/credits.rs) | Lists the projects and fonts shown in Settings → Credits, with their licenses. |
+| [`src/credits/mod.rs`](src/credits/mod.rs) | Lists the projects and fonts shown in Settings → Credits, with their licenses, under their headings. |
+| [`src/credits/libraries.rs`](src/credits/libraries.rs) | The libraries that draw, read and save. |
+| [`src/credits/app.rs`](src/credits/app.rs) | The libraries for the rest of the app, and for the network. |
+| [`src/credits/fonts.rs`](src/credits/fonts.rs) | The bundled fonts. |
 
 ## `src/callbacks/`
 
@@ -33,6 +36,7 @@ Connects the window to the controller: each file takes the clicks and typing of 
 | [`src/callbacks/overlays.rs`](src/callbacks/overlays.rs) | The props in the quick menu. |
 | [`src/callbacks/macros.rs`](src/callbacks/macros.rs) | The Macros tab, and the macros' hotkeys. |
 | [`src/callbacks/displays.rs`](src/callbacks/displays.rs) | Settings → Displays, and its dialogs. |
+| [`src/callbacks/network.rs`](src/callbacks/network.rs) | Settings → Connections → Networking and Remote Control. |
 | [`src/callbacks/commands.rs`](src/callbacks/commands.rs) | The commands' keys in Settings → Hotkeys. |
 | [`src/callbacks/settings.rs`](src/callbacks/settings.rs) | The rest of Settings → Configuration, and the sizes that are remembered. |
 | [`src/callbacks/credits.rs`](src/callbacks/credits.rs) | Fills Settings → Credits. |
@@ -82,6 +86,7 @@ The operator's state and behavior: what is open, what is live, and what every bu
 |---|---|
 | [`src/controller/mod.rs`](src/controller/mod.rs) | The controller itself: everything it keeps, and how it is made. |
 | [`src/controller/shared.rs`](src/controller/shared.rs) | Holds the app's one controller, and lets callbacks and other threads reach it. |
+| [`src/controller/downloads.rs`](src/controller/downloads.rs) | The top bar's downloads bar, shared by Bible translations and the Web Remote. |
 | [`src/controller/history.rs`](src/controller/history.rs) | Keeps the steps for Undo and Redo. |
 | [`src/controller/window.rs`](src/controller/window.rs) | Brings the window to the front, opens links and shows error messages. |
 
@@ -169,7 +174,7 @@ The library of presentations.
 
 ## `src/controller/macros/`
 
-Making macros out of blocks, and running them. `canvas/` works with the blocks and `runner/` steps through a macro. Neither knows about the window.
+Making macros out of blocks, and running them, in the window. The blocks themselves and running a macro step by step are in `crates/macros`.
 
 | File | What it does |
 |---|---|
@@ -182,25 +187,7 @@ Making macros out of blocks, and running them. `canvas/` works with the blocks a
 | [`src/controller/macros/hotkeys.rs`](src/controller/macros/hotkeys.rs) | Sets a hotkey for each macro. |
 | [`src/controller/macros/running.rs`](src/controller/macros/running.rs) | Runs macros, with their variables and "When it changes" stacks. |
 | [`src/controller/macros/performing.rs`](src/controller/macros/performing.rs) | Carries out what a running macro asks for. |
-| [`src/controller/macros/canvas/mod.rs`](src/controller/macros/canvas/mod.rs) | The blocks on the canvas, as plain data. |
-| [`src/controller/macros/canvas/kinds.rs`](src/controller/macros/canvas/kinds.rs) | Lists the kinds of blocks and what each can do. |
-| [`src/controller/macros/canvas/lists.rs`](src/controller/macros/canvas/lists.rs) | Keeps the stacks of blocks, and the ones inside others. |
-| [`src/controller/macros/canvas/palette.rs`](src/controller/macros/canvas/palette.rs) | What the palette's blocks' menus chose, for the blocks dragged out. |
-| [`src/controller/macros/canvas/values.rs`](src/controller/macros/canvas/values.rs) | Reads and changes the values in a block. |
-| [`src/controller/macros/canvas/embedding.rs`](src/controller/macros/canvas/embedding.rs) | Puts blocks inside the fields of other blocks. |
-| [`src/controller/macros/canvas/variables.rs`](src/controller/macros/canvas/variables.rs) | The macro's variables on the canvas: where they fit, renaming them, and changing their kind. |
-| [`src/controller/macros/canvas/dragging.rs`](src/controller/macros/canvas/dragging.rs) | Drags blocks and snaps them together. |
-| [`src/controller/macros/canvas/selection.rs`](src/controller/macros/canvas/selection.rs) | Selects, copies and deletes blocks. |
-| [`src/controller/macros/canvas/places.rs`](src/controller/macros/canvas/places.rs) | Works out where every block is. |
-| [`src/controller/macros/canvas/sizes.rs`](src/controller/macros/canvas/sizes.rs) | Works out how large every block is. |
-| [`src/controller/macros/canvas/from_macro.rs`](src/controller/macros/canvas/from_macro.rs) | Lays a saved macro out as blocks. |
-| [`src/controller/macros/canvas/to_macro.rs`](src/controller/macros/canvas/to_macro.rs) | Turns the blocks back into a macro. |
-| [`src/controller/macros/runner/mod.rs`](src/controller/macros/runner/mod.rs) | Steps through a macro, one action at a time. |
-| [`src/controller/macros/runner/actions.rs`](src/controller/macros/runner/actions.rs) | Lists what a running macro can ask for. |
-| [`src/controller/macros/runner/conditions.rs`](src/controller/macros/runner/conditions.rs) | Tells whether a condition is true right now. |
-| [`src/controller/macros/runner/variables.rs`](src/controller/macros/runner/variables.rs) | A run's variables, and the values blocks take from them. |
 | [`src/controller/macros/timers/mod.rs`](src/controller/macros/timers/mod.rs) | What timer blocks do to the Show tab's timers, their "When timer ends" stacks, and the text boxes showing a timer. |
-| [`src/controller/macros/timers/times.rs`](src/controller/macros/timers/times.rs) | Reads and writes lengths and times of day (the Show tab's timers use it too). |
 
 ## `src/controller/quick_timers/`
 
@@ -209,8 +196,21 @@ The Show tab's Timers: kept in the library, started, stopped and reset from the 
 | File | What it does |
 |---|---|
 | [`src/controller/quick_timers/mod.rs`](src/controller/quick_timers/mod.rs) | Reads the timers when first needed, starts, stops and resets them, and shows their times while one runs; notices timers ending. |
-| [`src/controller/quick_timers/counting.rs`](src/controller/quick_timers/counting.rs) | How a timer counts by the clock: the time left, stopping at zero, and the time of day it counts to. |
 | [`src/controller/quick_timers/dialog.rs`](src/controller/quick_timers/dialog.rs) | The window that makes or changes a timer, and deleting one. |
+
+## `src/controller/networking/`
+
+Settings → Connections → Networking and Remote Control (ADR-0023): when the network server runs, the paired remotes, and doing what they ask. The `network` crate does the serving.
+
+| File | What it does |
+|---|---|
+| [`src/controller/networking/mod.rs`](src/controller/networking/mod.rs) | The server while it runs, and the devices connected to it. |
+| [`src/controller/networking/listening.rs`](src/controller/networking/listening.rs) | The Networking switch and port: starting and stopping the server on threads of their own, at launch too, saying why a port can't be used, and the firewall reminder. |
+| [`src/controller/networking/web_remote.rs`](src/controller/networking/web_remote.rs) | The Web Remote: the oldest browsers it works in, downloading it or checking for updates on a thread of its own (progress in the downloads bar), at launch if asked, deleting it, its version and size, and the Host Web Remote switch. |
+| [`src/controller/networking/remote.rs`](src/controller/networking/remote.rs) | The Remote Controller switches and password, the signing key remotes check, devices pairing now with their codes (and stopping them), the paired devices (named by themselves, removed here). |
+| [`src/controller/networking/controls.rs`](src/controller/networking/controls.rs) | What Controllers see (Previous and Next, the live slide, pinned macros, props, timers), kept up to date once one signs in, and doing what they ask. |
+| [`src/controller/networking/qr.rs`](src/controller/networking/qr.rs) | The Web Remote's address as a QR code beside its section, while it is hosted, for a phone's camera to open. |
+| [`src/controller/networking/playlist.rs`](src/controller/networking/playlist.rs) | The open playlist offered to remotes, so they draw the live slide: its slides, pictures, videos' posters and fonts, gathered on a thread once edits settle and read when a device asks. |
 
 ## `src/controller/media/`
 
@@ -228,7 +228,7 @@ Pictures, videos and sounds: storing them, converting videos, and the Playback w
 | [`src/controller/media/scripture/mod.rs`](src/controller/media/scripture/mod.rs) | The start of Bible translations: the list on offer, and the downloads waiting. |
 | [`src/controller/media/scripture/settings.rs`](src/controller/media/scripture/settings.rs) | Settings → Media: the Scripture folder's size, opening and purging it, and the key's field. |
 | [`src/controller/media/scripture/catalog.rs`](src/controller/media/scripture/catalog.rs) | The Download Translation pop-up: fetching the list off the window thread, and searching it. |
-| [`src/controller/media/scripture/downloads.rs`](src/controller/media/scripture/downloads.rs) | Downloads translations one at a time in the background, with their bar in the top bar. |
+| [`src/controller/media/scripture/downloads.rs`](src/controller/media/scripture/downloads.rs) | Downloads translations one at a time in the background, shown in the downloads bar. |
 | [`src/controller/media/scripture/youversion.rs`](src/controller/media/scripture/youversion.rs) | The YouVersion API key, and the page for getting one. |
 | [`src/controller/media/audio.rs`](src/controller/media/audio.rs) | Settings → Audio: the devices for output and for monitoring. |
 | [`src/controller/media/videos/mod.rs`](src/controller/media/videos/mod.rs) | The start of the videos: what happens to one that is added. |
@@ -555,7 +555,11 @@ The Settings tab, one file for each page or section.
 |---|---|
 | [`ui/settings/settings_tab.slint`](ui/settings/settings_tab.slint) | The sidebar, and the page that is open. |
 | [`ui/settings/configuration.slint`](ui/settings/configuration.slint) | The Configuration page, which holds most sections below. |
-| [`ui/settings/displays.slint`](ui/settings/displays.slint) | The Displays page. |
+| [`ui/settings/connections.slint`](ui/settings/connections.slint) | The Connections page: displays, networking and remote control, with the sidebar's jumps. |
+| [`ui/settings/displays.slint`](ui/settings/displays.slint) | The Displays section, its displays in a box that scrolls. |
+| [`ui/settings/network.slint`](ui/settings/network.slint) | The Networking section, and what it and Remote Control show and send. |
+| [`ui/settings/web_remote.slint`](ui/settings/web_remote.slint) | The Web Remote, under Networking: hosting it, its update switches, its version and size, Download or Check for Updates, and Delete. |
+| [`ui/settings/remote.slint`](ui/settings/remote.slint) | The Remote Control section: its switches, the password and the paired devices in a box that scrolls. |
 | [`ui/settings/hotkeys.slint`](ui/settings/hotkeys.slint) | The Hotkeys page. |
 | [`ui/settings/credits.slint`](ui/settings/credits.slint) | The Credits page. |
 | [`ui/settings/commands.slint`](ui/settings/commands.slint) | The commands and their keys, for every screen. |

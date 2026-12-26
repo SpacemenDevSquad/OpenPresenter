@@ -2,7 +2,7 @@
 //! overtime color, and the time's zone, format and seconds.
 
 use crate::controller::Controller;
-use crate::controller::quick_timers::counting;
+use macros::timers::counting;
 use model::{Clock, Color, Element, TextSource};
 use std::time::SystemTime;
 

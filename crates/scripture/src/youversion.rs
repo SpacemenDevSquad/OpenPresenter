@@ -2,7 +2,8 @@
 //! internet only: YouVersion's terms forbid keeping whole Bibles.
 
 use crate::error::ScriptureError;
-use crate::source::{MAX_CATALOG_BYTES, agent};
+use crate::source::MAX_CATALOG_BYTES;
+use https::ReadUpTo;
 use serde::{Deserialize, Serialize};
 
 /// The API's address.
@@ -57,7 +58,7 @@ pub fn fetch_youversion_bibles(key: &str) -> Result<Vec<YouVersionBible>, Script
     if key.is_empty() {
         return Err(ScriptureError::BadKey);
     }
-    let agent = agent();
+    let agent = https::agent(None);
     let mut bibles = Vec::new();
     let mut token: Option<String> = None;
     for _ in 0..MAX_PAGES {
@@ -72,10 +73,7 @@ pub fn fetch_youversion_bibles(key: &str) -> Result<Vec<YouVersionBible>, Script
         let bytes = request
             .call()
             .map_err(youversion_error)?
-            .body_mut()
-            .with_config()
-            .limit(MAX_CATALOG_BYTES)
-            .read_to_vec()
+            .read_up_to(MAX_CATALOG_BYTES)
             .map_err(youversion_error)?;
         let (page, next) = parse_youversion_page(&bytes)?;
         bibles.extend(page);

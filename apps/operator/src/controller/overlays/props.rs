@@ -2,7 +2,7 @@
 //! Overlays tab. A click lays it over every display, another takes it off.
 //!
 //! Which props are on is what the output engine reports, so props put on
-//! screen by macros light up too.
+//! screen by macros light up too. Remotes see the same list (ADR-0023).
 
 use crate::controller::Controller;
 use crate::controller::show::grid::{THUMBNAIL_SIZE, to_slint_image};
@@ -39,15 +39,28 @@ impl Controller {
         };
         if props != self.props.listed {
             self.props.version += 1;
+            // A prop that is the same as before keeps its picture.
+            let kept: Vec<Option<slint::Image>> = props
+                .iter()
+                .map(|listed| {
+                    let before = self.props.listed.iter().position(|old| old == listed)?;
+                    self.props.model.row_data(before).map(|entry| entry.picture)
+                })
+                .collect();
             let entries: Vec<PropEntry> = props
                 .iter()
-                .map(|(_, prop)| PropEntry {
+                .zip(&kept)
+                .map(|((_, prop), picture)| PropEntry {
                     name: prop.name.as_str().into(),
+                    picture: picture.clone().unwrap_or_default(),
                     ..PropEntry::default()
                 })
                 .collect();
             self.props.model.set_vec(entries);
             for (index, (_, prop)) in props.iter().enumerate() {
+                if kept[index].is_some() {
+                    continue;
+                }
                 self.previews.request(Job {
                     purpose: Purpose::Prop {
                         version: self.props.version,
@@ -69,23 +82,53 @@ impl Controller {
         }
     }
 
+    /// Lists the props again, every one drawn anew.
+    pub(crate) fn redraw_props(&mut self) {
+        self.props.listed.clear();
+        self.props_opened();
+    }
+
     /// A prop was clicked: on every display, or off if it is on any.
     pub fn prop_clicked(&mut self, index: usize) {
-        let Some((id, prop)) = self.props.listed.get(index) else {
+        if let Some((id, _)) = self.props.listed.get(index) {
+            self.set_prop(*id, !self.prop_is_on(*id));
+        }
+    }
+
+    /// Puts prop `id` on every display, or takes it off everywhere. Nothing
+    /// happens if it already is, or isn't listed.
+    pub(crate) fn set_prop(&mut self, id: DesignId, on: bool) {
+        let Some((_, prop)) = self.props.listed.iter().find(|(listed, _)| *listed == id) else {
             return;
         };
-        self.link.send(if self.prop_is_on(*id) {
-            Command::HideProp {
-                prop: *id,
-                display: None,
-            }
-        } else {
+        if self.prop_is_on(id) == on {
+            return;
+        }
+        self.link.send(if on {
             Command::ShowProp {
-                prop: *id,
+                prop: id,
                 design: Box::new(prop.clone()),
                 display: None,
             }
+        } else {
+            Command::HideProp {
+                prop: id,
+                display: None,
+            }
         });
+    }
+
+    /// The props as remotes see them.
+    pub(crate) fn remote_props(&self) -> Vec<network::PropButton> {
+        self.props
+            .listed
+            .iter()
+            .map(|(id, prop)| network::PropButton {
+                id: *id,
+                name: prop.name.clone(),
+                on: self.prop_is_on(*id),
+            })
+            .collect()
     }
 
     /// Lights up the props that are on screen.
@@ -100,6 +143,7 @@ impl Controller {
                     .set_row_data(index, PropEntry { on, ..entry });
             }
         }
+        self.send_controls();
     }
 
     /// A prop was deleted: off the screen, as nothing lists it any more.
@@ -121,6 +165,9 @@ impl Controller {
             self.props
                 .model
                 .set_row_data(index, PropEntry { picture, ..entry });
+            if let Some((id, _)) = self.props.listed.get(index) {
+                self.send_prop_picture(*id, image);
+            }
         }
     }
 

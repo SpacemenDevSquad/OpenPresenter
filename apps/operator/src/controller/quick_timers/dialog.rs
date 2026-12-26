@@ -4,9 +4,9 @@
 
 use super::ListedTimer;
 use crate::controller::Controller;
-use crate::controller::macros::timers::times::{parse_length, time_text};
 use crate::controller::window::show_error;
 use crate::ui::QuickTimers;
+use macros::timers::times::{parse_length, time_text};
 use model::{Timer, TimerCount};
 use slint::ComponentHandle;
 

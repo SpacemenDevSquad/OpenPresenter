@@ -1,6 +1,5 @@
 //! The GStreamer pipelines of a live input.
 
-use crate::audio::output::device_id;
 use crate::live_input::camera_modes::Mode;
 use gstreamer::prelude::*;
 use std::sync::{Arc, Mutex};
@@ -8,16 +7,12 @@ use {gstreamer as gst, gstreamer_app as gst_app, gstreamer_video as gst_video};
 
 /// The device of `class` whose id is `id`, if it is plugged in.
 pub(crate) fn find_device(class: &str, id: &str) -> Option<gst::Device> {
-    let listed = match crate::gstreamer_setup::devices_of(class) {
-        Ok(listed) => listed,
-        Err(error) => {
-            tracing::warn!(%error, "couldn't look for the live input's devices");
-            return None;
-        }
-    };
-    let device = listed.into_iter().find(|device| device_id(device) == id);
+    let device = media::gstreamer_setup::find_device(class, id)
+        .map_err(|error| tracing::warn!(%error, "couldn't look for the live input's devices"))
+        .ok()
+        .flatten();
     if device.is_none() {
-        tracing::info!(device = id, "a live input.s source isn't plugged in");
+        tracing::info!(device = id, "a live input's source isn't plugged in");
     }
     device
 }

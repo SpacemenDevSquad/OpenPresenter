@@ -1,11 +1,11 @@
 //! What the Macros tab remembers.
 
-use crate::controller::macros::canvas::Canvas;
-use crate::controller::macros::canvas::selection::CopiedBlocks;
 use crate::controller::macros::running::Running;
 use crate::controller::macros::timers;
 use crate::ui::MacroBlock;
 use database::MacroId;
+use macros::canvas::Canvas;
+use macros::canvas::selection::CopiedBlocks;
 use model::MacroSymbol;
 use slint::VecModel;
 use std::rc::Rc;
@@ -54,7 +54,7 @@ pub(crate) struct MacrosState {
     pub(crate) canvas: Canvas,
     /// What the palette's blocks' menus chose, for the blocks dragged out
     /// of it.
-    pub(crate) palette: crate::controller::macros::canvas::palette::PaletteChoices,
+    pub(crate) palette: macros::canvas::palette::PaletteChoices,
     /// The window's rows, one per block id, changed in place so the block
     /// being dragged keeps the mouse.
     pub(crate) rows: Rc<VecModel<MacroBlock>>,

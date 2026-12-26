@@ -108,10 +108,8 @@ impl Controller {
             .name("verse-search".into())
             .spawn(move || {
                 let found = index.search(&words, MOST_FOUND);
-                let _ = slint::invoke_from_event_loop(move || {
-                    crate::controller::with_controller(|controller| {
-                        controller.verse_words_found(serial, found);
-                    });
+                crate::controller::with_controller_later(move |controller| {
+                    controller.verse_words_found(serial, found);
                 });
             });
         if let Err(error) = spawned {

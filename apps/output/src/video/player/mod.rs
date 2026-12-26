@@ -103,7 +103,7 @@ impl Player {
             size,
             sound_only,
         } = settings;
-        crate::gstreamer_setup::init().context("couldn't start GStreamer")?;
+        media::gstreamer_setup::init().context("couldn't start GStreamer")?;
         let uri = gst::glib::filename_to_uri(path, None).context("not a file path")?;
         let latest: Arc<Mutex<Option<gst::Sample>>> = Arc::new(Mutex::new(None));
         let started = Arc::new(AtomicBool::new(false));

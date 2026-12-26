@@ -1,10 +1,7 @@
 //! The GStreamer pipelines of the live preview.
 
-use crate::audio::devices::device_id;
-use crate::live_input::preview::error::PreviewError;
-use crate::live_input::preview::{
-    LivePreviewEvent, PreviewSource, level, picture_of, screen_source as platform,
-};
+use crate::live_input::error::LiveInputError;
+use crate::live_input::preview::{LivePreviewEvent, PreviewSource, level, picture_of};
 use gstreamer::prelude::*;
 use std::sync::Arc;
 use {gstreamer as gst, gstreamer_app as gst_app, gstreamer_video as gst_video};
@@ -19,7 +16,7 @@ const PREVIEW_RATE: i32 = 15;
 pub(crate) fn pipeline(
     source: &PreviewSource,
     event: Arc<dyn Fn(LivePreviewEvent) + Send + Sync>,
-) -> Result<gst::Pipeline, PreviewError> {
+) -> Result<gst::Pipeline, LiveInputError> {
     let pipeline = gst::Pipeline::new();
     match source {
         PreviewSource::Camera(id) => {
@@ -40,7 +37,7 @@ pub(crate) fn pipeline(
             rect,
             pointer,
         } => {
-            let element = platform::screen_source(*index, *rect, *pointer)?;
+            let element = crate::live_input::screen_source::screen_source(*index, *rect, *pointer)?;
             picture_pipeline(&pipeline, element, None, event)?;
         }
         PreviewSource::Sound(id) => {
@@ -59,7 +56,7 @@ fn picture_pipeline(
     source: gst::Element,
     mode: Option<gst::Caps>,
     event: Arc<dyn Fn(LivePreviewEvent) + Send + Sync>,
-) -> Result<(), PreviewError> {
+) -> Result<(), LiveInputError> {
     let mut elements = vec![source];
     if let Some(mode) = mode {
         elements.push(
@@ -130,7 +127,7 @@ fn sound_pipeline(
     pipeline: &gst::Pipeline,
     source: gst::Element,
     event: Arc<dyn Fn(LivePreviewEvent) + Send + Sync>,
-) -> Result<(), PreviewError> {
+) -> Result<(), LiveInputError> {
     let convert = gst::ElementFactory::make("audioconvert").build()?;
     let resample = gst::ElementFactory::make("audioresample").build()?;
     let sink = gst_app::AppSink::builder()
@@ -207,11 +204,9 @@ fn small_mode(caps: &gst::Caps) -> Option<(i32, i32)> {
 }
 
 /// The device of `class` whose id is `id`.
-fn find_device(class: &str, id: &str) -> Result<gst::Device, PreviewError> {
-    let device = crate::gstreamer_setup::devices_of(class)?
-        .into_iter()
-        .find(|device| device_id(device) == id);
-    device.ok_or_else(|| PreviewError(format!("{id} isn't plugged in")))
+fn find_device(class: &str, id: &str) -> Result<gst::Device, LiveInputError> {
+    crate::gstreamer_setup::find_device(class, id)?
+        .ok_or_else(|| LiveInputError(format!("{id} isn't plugged in")))
 }
 
 #[cfg(test)]

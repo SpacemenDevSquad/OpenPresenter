@@ -67,10 +67,8 @@ impl Controller {
                     .map(|folder| scripture::downloaded(&folder))
                     .unwrap_or_default();
                 translations.sort_by_key(|translation| translation.name.to_lowercase());
-                let _ = slint::invoke_from_event_loop(move || {
-                    crate::controller::with_controller(|controller| {
-                        controller.verse_translations_read(translations);
-                    });
+                crate::controller::with_controller_later(move |controller| {
+                    controller.verse_translations_read(translations);
                 });
             });
         if let Err(error) = spawned {
@@ -109,10 +107,8 @@ impl Controller {
                     });
                     bibles
                 });
-                let _ = slint::invoke_from_event_loop(move || {
-                    crate::controller::with_controller(|controller| {
-                        controller.youversion_bibles_listed(key, listed);
-                    });
+                crate::controller::with_controller_later(move |controller| {
+                    controller.youversion_bibles_listed(key, listed);
                 });
             });
         if let Err(error) = spawned {

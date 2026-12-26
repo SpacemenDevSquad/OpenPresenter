@@ -1,7 +1,7 @@
 //! Cameras, capture cards and sound inputs (ADR-0013): the lists a Live
 //! Video element chooses from. Only the output engine opens them.
 
-use crate::audio::devices::device_id;
+use crate::gstreamer_setup::device_id;
 use gstreamer::prelude::*;
 use model::InputDevice;
 

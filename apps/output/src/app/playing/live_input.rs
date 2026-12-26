@@ -1,6 +1,5 @@
 //! Cameras, displays and sound inputs on the live slide.
 
-use crate::app::UserEvent;
 use crate::app::content::image::Content;
 use crate::app::display_setup::screen_of;
 use crate::app::running::Running;
@@ -163,8 +162,6 @@ impl Running {
                 crate::live_input::Picture::Screen(screen_of(display, *pointer)?)
             }
         };
-        let frames = self.proxy.clone();
-        let pending = self.frames_pending.clone();
         crate::live_input::LivePlayer::start(
             crate::live_input::LiveSettings {
                 picture: Some(picture),
@@ -174,11 +171,7 @@ impl Running {
                 size,
                 showing: false,
             },
-            move || {
-                if !pending.swap(true, std::sync::atomic::Ordering::AcqRel) {
-                    let _ = frames.send_event(UserEvent::VideoFrame);
-                }
-            },
+            self.wake_for_frames(),
             || {},
         )
         .map_err(|error| tracing::error!(%error, "couldn't start the live input"))
@@ -192,7 +185,6 @@ impl Running {
         device: &str,
         volume: f64,
     ) -> Option<crate::live_input::LivePlayer> {
-        let lost = self.proxy.clone();
         crate::live_input::LivePlayer::start(
             crate::live_input::LiveSettings {
                 picture: None,
@@ -203,9 +195,7 @@ impl Running {
                 showing: true,
             },
             || {},
-            move || {
-                let _ = lost.send_event(UserEvent::AudioLost);
-            },
+            self.tell_audio_lost(),
         )
         .map_err(|error| tracing::error!(%error, "couldn't start the live sound"))
         .ok()

@@ -159,11 +159,9 @@ impl Controller {
                     .map(|name| name.to_string())
                     .collect();
                 names.sort();
-                let _ = slint::invoke_from_event_loop(move || {
-                    crate::controller::with_controller(|controller| {
-                        controller.editor.time_zones = Some(TimeZones { computer, names });
-                        controller.show_editor_toolbar();
-                    });
+                crate::controller::with_controller_later(move |controller| {
+                    controller.editor.time_zones = Some(TimeZones { computer, names });
+                    controller.show_editor_toolbar();
                 });
             });
         if let Err(error) = spawned {

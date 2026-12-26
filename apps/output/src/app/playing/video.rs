@@ -276,8 +276,6 @@ impl Running {
     /// read from the database on its own thread, never the window's. Its
     /// new frames wake the window thread like videos' (`frames_pending`).
     fn start_gif(&self, image: model::ImageId) -> Option<crate::video::gif::GifPlayer> {
-        let frames = self.proxy.clone();
-        let pending = self.frames_pending.clone();
         let load = move || {
             database::library_path()
                 .and_then(|path| database::Database::open(&path))
@@ -287,13 +285,9 @@ impl Running {
                 .flatten()
                 .map(|stored| stored.bytes)
         };
-        crate::video::gif::GifPlayer::start(load, move || {
-            if !pending.swap(true, std::sync::atomic::Ordering::AcqRel) {
-                let _ = frames.send_event(UserEvent::VideoFrame);
-            }
-        })
-        .map_err(|error| tracing::warn!(%error, "couldn't play an animated GIF"))
-        .ok()
+        crate::video::gif::GifPlayer::start(load, self.wake_for_frames())
+            .map_err(|error| tracing::warn!(%error, "couldn't play an animated GIF"))
+            .ok()
     }
 
     /// Starts player `id` for the file at `path`, or `None` (logged) if it
@@ -305,25 +299,16 @@ impl Running {
         path: &std::path::Path,
         settings: crate::video::player::PlaySettings,
     ) -> Option<crate::video::player::Player> {
-        let frames = self.proxy.clone();
-        let pending = self.frames_pending.clone();
         let failures = self.proxy.clone();
-        let lost = self.proxy.clone();
         let looping = settings.looping;
         match crate::video::player::Player::start(
             path,
             settings,
-            move || {
-                if !pending.swap(true, std::sync::atomic::Ordering::AcqRel) {
-                    let _ = frames.send_event(UserEvent::VideoFrame);
-                }
-            },
+            self.wake_for_frames(),
             move || {
                 let _ = failures.send_event(UserEvent::VideoFailed(id));
             },
-            move || {
-                let _ = lost.send_event(UserEvent::AudioLost);
-            },
+            self.tell_audio_lost(),
         ) {
             Ok(player) => {
                 tracing::info!(file = %path.display(), looping, "video playing");

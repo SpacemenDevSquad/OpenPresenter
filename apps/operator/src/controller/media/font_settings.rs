@@ -48,10 +48,8 @@ impl Controller {
                     families.extend(open_families);
                     delete_unused_fonts(&folder, &families)
                 });
-                let _ = slint::invoke_from_event_loop(move || {
-                    crate::controller::with_controller(|controller| {
-                        controller.fonts_purged(result);
-                    });
+                crate::controller::with_controller_later(move |controller| {
+                    controller.fonts_purged(result);
                 });
             });
         if let Err(error) = spawned {

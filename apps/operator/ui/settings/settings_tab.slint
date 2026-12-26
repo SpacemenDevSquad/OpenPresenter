@@ -6,7 +6,7 @@ import { Panel, Theme } from "../theme/theme.slint";
 import { Navigation } from "../window/navigation.slint";
 import { ConfigurationPage } from "configuration.slint";
 import { CreditsPage } from "credits.slint";
-import { DisplaysPage } from "displays.slint";
+import { ConnectionsPage } from "connections.slint";
 import { HotkeysPage } from "hotkeys.slint";
 
 // A section name under a Settings category: jumps to that section.
@@ -55,11 +55,12 @@ component SettingsSidebar inherits Panel {
             SidebarEntry {
                 text: "Connections";
                 active: Navigation.settings-page == 0;
-                clicked => { Navigation.settings-page = 0; }
+                clicked => { Navigation.jump-to-connections(0); }
             }
-            SidebarLink {
-                text: "Displays";
-                clicked => { Navigation.settings-page = 0; }
+            // Networking and remotes (ADR-0023).
+            for section[index] in ["Displays", "Networking", "Remote Controller"]: SidebarLink {
+                text: section;
+                clicked => { Navigation.jump-to-connections(index); }
             }
             Rectangle { height: 10px; }
             // Command keys and macro hotkeys (ADR-0015).
@@ -111,8 +112,14 @@ export component SettingsTab inherits HorizontalLayout {
             height: parent.height - 2px;
         }
 
-        // Displays
-        if Navigation.settings-page == 0: DisplaysPage {}
+        // Displays, networking and remote control
+        if Navigation.settings-page == 0: ConnectionsPage {
+            // Inside the panel's edge.
+            x: 1px;
+            y: 1px;
+            width: parent.width - 2px;
+            height: parent.height - 2px;
+        }
 
         // Configuration (one page to scroll through; the sidebar's
         // section names jump to their part)

@@ -51,10 +51,8 @@ impl Controller {
                         (Arc::new(bible), Arc::new(index))
                     })
                     .map_err(|error| error.to_string());
-                let _ = slint::invoke_from_event_loop(move || {
-                    crate::controller::with_controller(|controller| {
-                        controller.downloaded_bible_read(serial, read);
-                    });
+                crate::controller::with_controller_later(move |controller| {
+                    controller.downloaded_bible_read(serial, read);
                 });
             });
         if let Err(error) = spawned {
@@ -111,10 +109,8 @@ impl Controller {
             .name("youversion-outline".into())
             .spawn(move || {
                 let read = scripture::fetch_youversion_outline(&key, &bible).map(Arc::new);
-                let _ = slint::invoke_from_event_loop(move || {
-                    crate::controller::with_controller(|controller| {
-                        controller.youversion_outline_read(serial, read);
-                    });
+                crate::controller::with_controller_later(move |controller| {
+                    controller.youversion_outline_read(serial, read);
                 });
             });
         if let Err(error) = spawned {
@@ -182,14 +178,12 @@ impl Controller {
                 .name("youversion-chapter".into())
                 .spawn(move || {
                     let fetched = scripture::fetch_youversion_chapter(&key, id, &book_id, number);
-                    let _ = slint::invoke_from_event_loop(move || {
-                        crate::controller::with_controller(|controller| {
-                            controller.youversion_chapter_fetched(
-                                id,
-                                (book_place, chapter_place),
-                                fetched,
-                            );
-                        });
+                    crate::controller::with_controller_later(move |controller| {
+                        controller.youversion_chapter_fetched(
+                            id,
+                            (book_place, chapter_place),
+                            fetched,
+                        );
                     });
                 });
             if let Err(error) = spawned {

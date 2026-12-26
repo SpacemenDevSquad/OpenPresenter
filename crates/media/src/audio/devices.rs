@@ -2,6 +2,7 @@
 //! to choose from, and playing the Playback window's preview through the
 //! chosen monitoring device.
 
+use crate::gstreamer_setup::device_id;
 use gstreamer as gst;
 use gstreamer::prelude::*;
 
@@ -62,31 +63,6 @@ fn sink_devices() -> Vec<gst::Device> {
         tracing::warn!(%error, "couldn't list sound devices");
         Vec::new()
     })
-}
-
-/// A device's id, the same on every run: its system's own id where
-/// GStreamer gives one (macOS `unique-id`, and `avf.unique_id` for
-/// cameras, ADR-0013; Windows `device.id`, PipeWire
-/// and PulseAudio node and device names), else its name.
-///
-/// Must match `device_id` in the output engine (`apps/output/src/audio/output.rs`),
-/// which finds the Audio Output device by it.
-pub fn device_id(device: &gst::Device) -> String {
-    const KEYS: [&str; 5] = [
-        "unique-id",
-        "avf.unique_id",
-        "device.id",
-        "node.name",
-        "device.name",
-    ];
-    device
-        .properties()
-        .and_then(|properties| {
-            KEYS.iter()
-                .find_map(|key| properties.get::<String>(*key).ok())
-        })
-        .filter(|id| !id.is_empty())
-        .unwrap_or_else(|| device.display_name().to_string())
 }
 
 #[cfg(test)]

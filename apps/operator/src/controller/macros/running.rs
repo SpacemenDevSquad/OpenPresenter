@@ -1,11 +1,11 @@
 //! Running macros.
 
 use crate::controller::Controller;
-use crate::controller::macros::runner;
-use crate::controller::macros::runner::Runner;
-use crate::controller::macros::runner::actions::Action;
-use crate::controller::macros::runner::variables::Variables;
 use database::MacroId;
+use macros::runner;
+use macros::runner::Runner;
+use macros::runner::actions::Action;
+use macros::runner::variables::Variables;
 use slint::ComponentHandle;
 use std::time::{Duration, Instant};
 
@@ -69,7 +69,7 @@ impl Controller {
 
     /// Runs macro `id` for a button (pinned, or Run), unless a run started
     /// by a button is still going.
-    fn run_from_button(&mut self, id: MacroId) {
+    pub(crate) fn run_from_button(&mut self, id: MacroId) {
         if self
             .macros
             .running

@@ -2,7 +2,7 @@ use crate::renderer::SlideRenderer;
 use crate::test_support::{
     HEIGHT, WIDTH, ink, lit, pixel, red_pixels, render_slide, styled, title_and_author,
 };
-use model::{Element, SlideSize, TextAlignment, VerticalAlignment};
+use model::{Element, SlideSize, TextAlignment, TextBox, TextRaise, TextSpan, VerticalAlignment};
 
 #[test]
 fn text_is_clipped_to_the_slide() {
@@ -149,4 +149,35 @@ fn line_spacing_moves_lines_apart_and_shrinks_autosized_text() {
         crate::SlideRenderer::new().fitted_font_sizes(&slide)[0]
     };
     assert!(size(200) < size(100));
+}
+
+/// Each line's top in "One / Two 2 / Three", the second "2" styled by
+/// `change`.
+fn line_tops(change: impl FnOnce(&mut TextSpan)) -> Vec<f32> {
+    let mut text_box = TextBox::filling(SlideSize::WIDESCREEN, "One\nTwo 2\nThree");
+    text_box.style.font_size = 100;
+    let mut span = TextSpan {
+        start: 8,
+        end: 9,
+        ..TextSpan::default()
+    };
+    change(&mut span);
+    text_box.spans.push(span);
+    let (buffer, _) = SlideRenderer::new().lay_out_box(&text_box, 1.0);
+    buffer.layout_runs().map(|run| run.line_top).collect()
+}
+
+#[test]
+fn small_and_lowered_parts_keep_the_line_height() {
+    let plain = line_tops(|_| {});
+    assert_eq!(plain.len(), 3);
+    assert_eq!(
+        line_tops(|span| span.raise = Some(TextRaise::Lowered)),
+        plain
+    );
+    assert_eq!(
+        line_tops(|span| span.raise = Some(TextRaise::Raised)),
+        plain
+    );
+    assert_eq!(line_tops(|span| span.font_size = Some(40)), plain);
 }

@@ -10,7 +10,7 @@ use crate::shapes::line::draw_line;
 use crate::shapes::outline::{Form, draw_outline};
 use crate::{fonts, images};
 use cosmic_text::{FontSystem, fontdb};
-use model::{Element, Outline, Slide, SlideSize};
+use model::{Element, ImageId, MediaId, Outline, Slide, SlideSize};
 
 /// Errors from drawing a slide.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -100,6 +100,51 @@ impl SlideRenderer {
         }
     }
 
+    /// Creates a renderer with no fonts at all, for where there is no
+    /// fonts folder or system fonts: a browser (the web remote). Give it
+    /// fonts with [`SlideRenderer::add_font`]; text in a family it lacks
+    /// is drawn in [`DEFAULT_FAMILY`], so add that one first.
+    pub fn without_fonts() -> Self {
+        let mut database = fontdb::Database::new();
+        database.set_sans_serif_family(DEFAULT_FAMILY);
+        let font_system = FontSystem::new_with_locale_and_db("en-US".to_string(), database);
+        Self {
+            font_system,
+            // There are none to load.
+            system_fonts_loaded: true,
+            added_fonts: crate::added_fonts::AddedFonts::default(),
+            images: images::Images::default(),
+            show_audio: false,
+        }
+    }
+
+    /// Adds a font file's bytes (TrueType, OpenType or a collection).
+    pub fn add_font(&mut self, bytes: Vec<u8>) {
+        // `db_mut` also forgets cosmic-text's cached font matches.
+        self.font_system.db_mut().load_font_data(bytes);
+    }
+
+    /// Adds picture `id` already decoded: `width` x `height` RGBA pixels,
+    /// not premultiplied. For a browser (the web remote), which decodes
+    /// far faster than this crate can in WebAssembly and can shrink the
+    /// picture to the size it is drawn. It is drawn instead of the image
+    /// source's until let go with [`SlideRenderer::keep_given_pictures`].
+    /// False if the pixels don't make that size.
+    pub fn give_picture(&mut self, id: ImageId, width: u32, height: u32, rgba: Vec<u8>) -> bool {
+        self.images.give_picture(id, width, height, rgba)
+    }
+
+    /// Adds video `media`'s poster already decoded, as for
+    /// [`SlideRenderer::give_picture`].
+    pub fn give_poster(&mut self, media: MediaId, width: u32, height: u32, rgba: Vec<u8>) -> bool {
+        self.images.give_poster(media, width, height, rgba)
+    }
+
+    /// Lets go of every picture and poster given decoded but these.
+    pub fn keep_given_pictures(&mut self, pictures: &[ImageId], posters: &[MediaId]) {
+        self.images.keep_given(pictures, posters);
+    }
+
     /// Whether sounds on slides show as an icon (ADR-0012): on in the
     /// operator's editor and thumbnails, off (the default) for what the
     /// audience sees.
@@ -111,6 +156,12 @@ impl SlideRenderer {
     /// pictures…). Without one, pictures aren't drawn.
     pub fn set_image_source(&mut self, source: Box<dyn ImageSource>) {
         self.images.set_source(source);
+    }
+
+    /// Looks again for pictures its source didn't have before: the source
+    /// has more now (the web remote receives them one at a time).
+    pub fn forget_missing_pictures(&mut self) {
+        self.images.forget_missing();
     }
 
     /// Draws `slide`, designed at `slide_size`, into a `width` x `height`

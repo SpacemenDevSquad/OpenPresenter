@@ -8,7 +8,7 @@
 
 - The list and each translation come from the internet **only when the user opens the pop-up or chooses one**. Startup does no network.
 - A whole translation is one file, `/api/{id}/complete.simple.json`. The BSB is 8 MB and downloads in about a second.
-- Downloads run **one at a time**, on a thread of their own. Another one chosen meanwhile waits its turn. The top bar shows them in **a bar of their own**, beside the videos' one (0011). A bar not shown leaves no gap.
+- Downloads run **one at a time**, on a thread of their own. Another one chosen meanwhile waits its turn. The top bar shows them in **the downloads bar**, beside the videos' one (0011); the Web Remote's download (0023) shares it, and hovering lists both. A bar not shown leaves no gap.
 
 **Each translation is one file** in the media folder's `scripture` folder, named by its id: `BSB.bin`, `eng_kjv.bin`. Ids are unique and safe in file names; full names aren't. The app shows the name kept inside the file. Each file holds:
 

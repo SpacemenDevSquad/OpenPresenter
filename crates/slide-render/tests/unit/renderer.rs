@@ -256,3 +256,26 @@ fn snapshot_elements_on_a_4_3_slide() {
         .expect("drawn");
     insta::assert_binary_snapshot!(".png", encode_png(&image));
 }
+
+#[test]
+fn a_renderer_without_fonts_draws_text_once_given_one() {
+    let slide = styled("Words", |_| {});
+    let mut renderer = SlideRenderer::without_fonts();
+    let blank = renderer
+        .render(&slide, SIZE, WIDTH, HEIGHT)
+        .expect("valid size");
+    assert_eq!(ink(&blank), 0, "no fonts, no letters");
+    let noto = crate::bundled_font_files()
+        .into_iter()
+        .find(|file| file.ends_with("NotoSans.ttf"))
+        .expect("the bundled Noto Sans");
+    renderer.add_font(std::fs::read(noto).expect("readable"));
+    let drawn = renderer
+        .render(&slide, SIZE, WIDTH, HEIGHT)
+        .expect("valid size");
+    assert_eq!(
+        drawn,
+        render_slide(&slide),
+        "the same as with the bundled fonts"
+    );
+}

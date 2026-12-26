@@ -141,8 +141,8 @@ impl Controller {
                     ..DeckInfo::default()
                 },
             };
-            let _ = slint::invoke_from_event_loop(move || {
-                crate::controller::with_controller(|controller| controller.verses_filled(deck));
+            crate::controller::with_controller_later(move |controller| {
+                controller.verses_filled(deck)
             });
         });
     }

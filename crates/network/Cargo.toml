@@ -1,0 +1,34 @@
+[package]
+name = "network"
+description = "OpenPresenter's server on the local network: the remote's pages and the remotes' connections."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+axum.workspace = true
+getrandom.workspace = true
+# Props' pictures as small JPEGs for Controllers.
+image.workspace = true
+ring.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+ureq.workspace = true
+https.workspace = true
+zip.workspace = true
+# Only chooses zip's inflate backend; not used directly.
+flate2.workspace = true
+
+[dev-dependencies]
+tungstenite.workspace = true
+
+[lints]
+workspace = true

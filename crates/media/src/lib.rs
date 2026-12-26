@@ -18,12 +18,11 @@
 //!
 //! - Reads files and bytes; produces [`model::StoredImage`]. No UI, no
 //!   database.
-//! - Used by the operator only (the output engine only draws stored
-//!   pictures, in `slide-render`).
+//! - Pictures and videos are added by the operator. The output engine uses
+//!   only [`gstreamer_setup`] and [`screen_source`].
 //! - **Videos** (ADR-0011, [`add_video`], [`convert_video`]): read with GStreamer (on a
 //!   background thread), named by a fingerprint and copied into the media
-//!   folder. This crate is the one place outside the output engine that
-//!   uses GStreamer (CLAUDE.md, Architecture).
+//!   folder.
 //! - **Playback preview** (ADR-0011, [`VideoPreview`]): plays a video with
 //!   its sound in the operator's Playback window, so the user can choose
 //!   where it starts and stops; and **posters** ([`video_poster`],
@@ -38,14 +37,16 @@
 
 mod audio;
 mod error;
-mod gstreamer_setup;
+pub mod gstreamer_setup;
 mod live_input;
 mod pictures;
 mod video;
 
 pub use crate::audio::devices::{AudioDevice, audio_devices};
 pub use crate::live_input::devices::{sound_inputs, video_inputs};
+pub use crate::live_input::error::LiveInputError;
 pub use crate::live_input::preview::{LivePreview, LivePreviewEvent, PreviewSource};
+pub use crate::live_input::screen_source::screen_source;
 pub use crate::pictures::import::{EXTENSIONS, import, import_file, import_rgba};
 pub use crate::video::add::{AUDIO_EXTENSIONS, VIDEO_EXTENSIONS, add_audio, add_video};
 pub use crate::video::convert::convert_video;

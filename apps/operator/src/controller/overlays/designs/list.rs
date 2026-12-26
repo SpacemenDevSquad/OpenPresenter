@@ -242,6 +242,7 @@ impl Controller {
         for (index, (_, design)) in list.iter().enumerate() {
             self.request_design_thumbnail(index, design);
         }
+        self.props_changed_for_remotes();
     }
 }
 

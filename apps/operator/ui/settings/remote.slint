@@ -1,0 +1,136 @@
+// Settings → Connections → Remote Controller (ADR-0023): other devices
+// connecting as Controllers, paired once (with a password, if required).
+
+import { CheckBox } from "../controls/check_box.slint";
+import { TextField } from "../controls/text_field.slint";
+import { TimerButton } from "../show/timers.slint";
+import { Theme } from "../theme/theme.slint";
+import { NetworkSettings } from "network.slint";
+
+// The section.
+export component RemoteOptions inherits VerticalLayout {
+    padding: 22px;
+    spacing: 10px;
+    alignment: start;
+    Text {
+        text: "Remote Controller";
+        font-size: 18px;
+        font-weight: 600;
+        color: Theme.text;
+    }
+    Text {
+        text: "Networking must be on for this to work.";
+        color: Theme.muted-text;
+    }
+    CheckBox {
+        text: "Allow Controller";
+        checked <=> NetworkSettings.controller;
+        toggled => { NetworkSettings.set-controller(self.checked); }
+    }
+    CheckBox {
+        text: "Allow new devices";
+        checked <=> NetworkSettings.allow-new;
+        toggled => { NetworkSettings.set-allow-new(self.checked); }
+    }
+    CheckBox {
+        text: "Require password for new devices";
+        enabled: NetworkSettings.allow-new;
+        checked <=> NetworkSettings.require-password;
+        toggled => { NetworkSettings.set-require-password(self.checked); }
+    }
+    if NetworkSettings.require-password: HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        Text {
+            text: "Password";
+            color: Theme.text;
+            vertical-alignment: center;
+            width: 120px;
+        }
+        TextField {
+            width: 240px;
+            enabled: NetworkSettings.allow-new;
+            text <=> NetworkSettings.password;
+            accepted(text) => { NetworkSettings.set-password(text); }
+            changed has-focus => {
+                if !self.has-focus {
+                    NetworkSettings.set-password(self.text);
+                }
+            }
+        }
+    }
+    Text {
+        text: "Devices";
+        font-weight: 600;
+        color: Theme.text;
+    }
+    // A box of a fixed size that scrolls on its own, like Settings →
+    // Library's categories: pairing devices never stretches the page.
+    // Devices pairing now come first, with the code to compare with the
+    // one on their screens.
+    Rectangle {
+        width: 460px;
+        height: 200px;
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: Theme.line;
+        clip: true;
+        if NetworkSettings.devices.length == 0: Text {
+            width: parent.width;
+            height: parent.height;
+            text: "No devices paired";
+            color: Theme.muted-text;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        if NetworkSettings.devices.length > 0: Flickable {
+            content-height: NetworkSettings.devices.length * 44px + 8px;
+            for device[index] in NetworkSettings.devices: Rectangle {
+                y: 4px + index * 44px;
+                height: 44px;
+                width: parent.width;
+                // A thin line between rows.
+                if index > 0: Rectangle {
+                    x: 12px;
+                    y: 0px;
+                    width: parent.width - 24px;
+                    height: 1px;
+                    background: Theme.line;
+                }
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 6px;
+                    spacing: 10px;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: device.name;
+                        color: Theme.text;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    Text {
+                        text: device.pairing-code != "" ? "PAIRING: " + device.pairing-code
+                            : device.connected ? "Connected" : "Disconnected";
+                        color: device.pairing-code != "" ? Theme.ok : device.connected ? Theme.accent : Theme.live;
+                        font-weight: device.pairing-code != "" ? 600 : 400;
+                        vertical-alignment: center;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        TimerButton {
+                            label: device.pairing-code == "" ? "Remove" : "Stop Pairing";
+                            commands: "M 5 7 L 19 7 M 10 7 L 10 4 L 14 4 L 14 7 M 7 7 L 8 20 L 16 20 L 17 7";
+                            clicked => {
+                                if (device.pairing-code == "") {
+                                    NetworkSettings.remove-device(device.id);
+                                } else {
+                                    NetworkSettings.stop-pairing(device.connection);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

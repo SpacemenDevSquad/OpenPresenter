@@ -1,5 +1,6 @@
-use super::backdrop_of;
+use super::{backdrop_of, shown_on_display};
 use crate::ui::{AppWindow, Theme};
+use model::{DeckInfo, Element, Item, Presentation, Slide, SlideSize, TextBox, TextSource};
 use protocol::BackdropStop;
 use slint::ComponentHandle;
 
@@ -31,4 +32,48 @@ fn the_dark_backdrop_is_one_color() {
             percent: 0,
         }]
     );
+}
+
+/// Two songs; the second's first slide has a box showing the song's
+/// details and one showing the next slide's words.
+fn two_songs() -> Presentation {
+    let size = SlideSize::default();
+    let first = Item::deck("First", size, vec![Slide::from_text("One", size)]);
+    let mut second = Item::deck(
+        "Second",
+        size,
+        vec![
+            Slide::from_text("Two", size),
+            Slide::from_text("Three", size),
+        ],
+    );
+    second.info = DeckInfo {
+        author: "John Newton".into(),
+        ..DeckInfo::default()
+    };
+    for source in [TextSource::SongInfo, TextSource::NextSlide] {
+        let mut text_box = TextBox::filling(size, "stand-in");
+        text_box.text_source = Some(source);
+        second.slides[0].elements.push(Element::Text(text_box));
+    }
+    Presentation {
+        items: vec![first, second],
+    }
+}
+
+fn texts(slide: &Slide) -> Vec<String> {
+    slide
+        .text_boxes()
+        .map(|text_box| text_box.text.clone())
+        .collect()
+}
+
+#[test]
+fn the_preview_shows_the_song_details_and_words_as_the_display_does() {
+    let (shown, _) = shown_on_display(&two_songs(), 1, None, Some(7)).expect("live slide");
+    assert_eq!(
+        texts(&shown),
+        ["Two", "John Newton\nCCLI License # 7", "Three"]
+    );
+    assert!(shown_on_display(&two_songs(), 3, None, None).is_none());
 }

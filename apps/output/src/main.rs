@@ -32,7 +32,6 @@ mod audio;
 mod cli;
 mod displays;
 mod gpu;
-mod gstreamer_setup;
 mod live_input;
 mod server;
 mod slides;

@@ -4,7 +4,8 @@
 //!
 //! Pictures come from an [`ImageSource`] the program provides (the library
 //! database, or a file's own pictures). Decoded pictures are kept, so a
-//! picture used on many slides is decoded once.
+//! picture used on many slides is decoded once. A program that decodes
+//! faster itself (a browser) can hand them over decoded instead.
 
 use crate::Placement;
 use crate::shapes::paths::rounded_rectangle;
@@ -59,6 +60,10 @@ pub(crate) struct Images {
     /// Videos' posters. Only found ones are kept: a poster is made after
     /// its video is added, so a missing one is looked for again.
     posters: HashMap<MediaId, Arc<Decoded>>,
+    /// Pictures and posters the program decoded itself, drawn before
+    /// anything from the source, until it lets go of them.
+    given: HashMap<ImageId, Arc<Decoded>>,
+    given_posters: HashMap<MediaId, Arc<Decoded>>,
 }
 
 impl Images {
@@ -66,6 +71,50 @@ impl Images {
         self.source = Some(source);
         self.decoded.clear();
         self.posters.clear();
+    }
+
+    /// Picture `id`, decoded by the program into `width` x `height`
+    /// straight RGBA. False if the pixels don't make that size.
+    pub(crate) fn give_picture(
+        &mut self,
+        id: ImageId,
+        width: u32,
+        height: u32,
+        rgba: Vec<u8>,
+    ) -> bool {
+        let Some(decoded) = raster_of(width, height, rgba) else {
+            return false;
+        };
+        self.given.insert(id, Arc::new(decoded));
+        true
+    }
+
+    /// Video `media`'s poster, decoded by the program, as for
+    /// [`Images::give_picture`].
+    pub(crate) fn give_poster(
+        &mut self,
+        media: MediaId,
+        width: u32,
+        height: u32,
+        rgba: Vec<u8>,
+    ) -> bool {
+        let Some(decoded) = raster_of(width, height, rgba) else {
+            return false;
+        };
+        self.given_posters.insert(media, Arc::new(decoded));
+        true
+    }
+
+    /// Lets go of every given picture and poster but these.
+    pub(crate) fn keep_given(&mut self, pictures: &[ImageId], posters: &[MediaId]) {
+        self.given.retain(|id, _| pictures.contains(id));
+        self.given_posters
+            .retain(|media, _| posters.contains(media));
+    }
+
+    /// Looks again for pictures that weren't found before.
+    pub(crate) fn forget_missing(&mut self) {
+        self.decoded.retain(|_, decoded| decoded.is_some());
     }
 
     /// Draws `video`'s poster into its frame (ADR-0011), cropped like it
@@ -77,7 +126,11 @@ impl Images {
         mask: Option<&tiny_skia::Mask>,
         pixmap: &mut tiny_skia::Pixmap,
     ) -> bool {
-        let poster = match self.posters.get(&video.media) {
+        let known = self
+            .given_posters
+            .get(&video.media)
+            .or_else(|| self.posters.get(&video.media));
+        let poster = match known {
             Some(poster) => poster.clone(),
             None => {
                 let Some(decoded) = self
@@ -132,6 +185,9 @@ impl Images {
     }
 
     fn decoded(&mut self, id: &ImageId) -> Option<Arc<Decoded>> {
+        if let Some(given) = self.given.get(id) {
+            return Some(given.clone());
+        }
         if let Some(found) = self.decoded.get(id) {
             return found.clone();
         }
@@ -240,6 +296,14 @@ fn decode(stored: &StoredImage) -> Option<Decoded> {
         .ok()
         .map(|tree| Decoded::Svg(Box::new(tree))),
     }
+}
+
+/// `width` x `height` straight RGBA pixels as a decoded picture; `None` if
+/// they don't make that size.
+fn raster_of(width: u32, height: u32, mut rgba: Vec<u8>) -> Option<Decoded> {
+    premultiply(&mut rgba);
+    tiny_skia::Pixmap::from_vec(rgba, tiny_skia::IntSize::from_wh(width, height)?)
+        .map(Decoded::Raster)
 }
 
 /// Straight RGBA to premultiplied, as tiny-skia stores pixels.

@@ -27,10 +27,8 @@ pub(crate) fn list_inputs() {
                 cameras: media::video_inputs(),
                 sounds: media::sound_inputs(),
             };
-            let _ = slint::invoke_from_event_loop(move || {
-                crate::controller::with_controller(|controller| {
-                    controller.live_inputs_listed(inputs)
-                });
+            crate::controller::with_controller_later(move |controller| {
+                controller.live_inputs_listed(inputs)
             });
         });
     if let Err(error) = spawned {

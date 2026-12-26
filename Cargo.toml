@@ -33,6 +33,9 @@ import-pptx = { path = "crates/import-pptx" }
 logs = { path = "crates/logs" }
 updates = { path = "crates/updates" }
 scripture = { path = "crates/scripture" }
+https = { path = "crates/https" }
+macros = { path = "crates/macros" }
+network = { path = "crates/network" }
 
 # Text layout and drawing (slide-render). No fontconfig: we only use our
 # bundled font, so there is no system font scan at startup. See ADR-0002.
@@ -66,7 +69,8 @@ serde_json = "1"
 
 # Operator UI (apps/operator only). Slint under its GPL-3.0-only option;
 # rfd shows the OS's native open/save dialogs. See ADR-0001.
-slint = "1.19"
+# Without the system tray, which nothing uses (on Linux it also brings ksni).
+slint = { version = "1.19", default-features = false, features = ["std", "backend-default", "renderer-femtovg", "renderer-software", "accessibility", "compat-1-2"] }
 slint-build = "1.19"
 # Clicks through the real UI in tests, with no window (tests only). Its
 # version goes with slint's.
@@ -81,6 +85,9 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 # Current Time, ADR-0010). Reads the system's zone files; carries its own
 # on Windows, which has none.
 jiff = { version = "1.1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
+# The Web Remote's address as a QR code in Settings, for phones to open
+# by camera. Only the code itself: the operator draws it.
+qrcode = { version = "0.15", default-features = false }
 # The computer's language, to list Bible translations in it first
 # (ADR-0022). Slint and cosmic-text already use it.
 sys-locale = "0.3"
@@ -88,6 +95,22 @@ sys-locale = "0.3"
 # trusted certificates, and minisign signatures on the update file.
 ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "_ring", "platform-verifier"] }
 minisign-verify = "0.3"
+# The network server (crates/network, ADR-0023): it serves the remote's
+# pages and talks to remotes over WebSockets, and will carry pictures and
+# video later, so it runs on an async runtime. Started only when networking
+# is turned on. getrandom makes the keys paired devices sign in with (zip
+# already builds it).
+tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "net", "sync", "time", "macros"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws"] }
+tower-http = { version = "0.6", default-features = false, features = ["fs"] }
+getrandom = "0.4"
+# The remotes' encrypted channel (crates/network, ADR-0023): X25519 to agree
+# on keys, Ed25519 to sign OpenPresenter's half, HKDF and ChaCha20-Poly1305.
+# ureq's HTTPS already builds it.
+ring = "0.17"
+# A WebSocket client for the network crate's tests (tests only). axum's
+# WebSockets are built on it.
+tungstenite = { version = "0.29", default-features = false, features = ["handshake"] }
 # The icon inside the Windows programs (build scripts only, ADR-0017).
 winresource = { version = "0.1", default-features = false }
 
@@ -167,7 +190,10 @@ undocumented_unsafe_blocks = "warn"
 # Build profiles. Speed is the top priority, so release builds are optimized hard.
 # ---------------------------------------------------------------------------
 [profile.release]
-lto = "thin"
+# Whole-program optimization: the programs are about 4 MB smaller than with
+# "thin" (operator 45.4 to 42.5 MB, output 13.1 to 11.8 on Apple Silicon),
+# and no slower. Only release builds take longer.
+lto = "fat"
 codegen-units = 1
 # Leave out the symbol names (they only help read crash reports): about
 # 6 MB smaller, nothing changes for users. Installers that want readable

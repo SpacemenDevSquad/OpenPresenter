@@ -58,8 +58,8 @@ pub use carried_fonts::index::{
     font_file_families, forget_removed_fonts, missing_families, warm_font_index,
 };
 pub use fonts::{
-    BUNDLED_FAMILIES, DEFAULT_FAMILY, added_fonts_folder, bundled_font_files, bundled_fonts_dir,
-    is_bundled, set_added_fonts_folder,
+    BUNDLED_FAMILIES, DEFAULT_FAMILY, added_fonts_folder, bundled_files_of, bundled_font_files,
+    bundled_fonts_dir, is_bundled, set_added_fonts_folder,
 };
 pub use images::ImageSource;
 pub use moving_layers::{LayerDraw, MovingLayers};

@@ -1,9 +1,9 @@
 //! Doing what a running macro asks for.
 
 use crate::controller::Controller;
-use crate::controller::macros::runner;
-use crate::controller::macros::runner::actions::Action;
 use database::DesignKind;
+use macros::runner;
+use macros::runner::actions::Action;
 use protocol::Command;
 
 impl Controller {

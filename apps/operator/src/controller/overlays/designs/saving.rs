@@ -68,6 +68,7 @@ impl Controller {
             self.designs.model.set_row_data(index, data);
         }
         self.request_design_thumbnail(index, &design);
+        self.props_changed_for_remotes();
         // Displays using this screen show the change (ADR-0010).
         if kind == DesignKind::Screen {
             self.send_screens();

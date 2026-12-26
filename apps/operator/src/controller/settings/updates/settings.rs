@@ -20,6 +20,14 @@ impl Controller {
             .is_some_and(|value| value == "true")
     }
 
+    /// Like [`Controller::setting_on`], for the few switches that start on:
+    /// on until saved as "false".
+    pub(crate) fn setting_on_by_default(&self, key: &str) -> bool {
+        self.database()
+            .and_then(|database| database.setting(key).ok().flatten())
+            .is_none_or(|value| value != "false")
+    }
+
     /// Shows the Updates section's switches and this version.
     pub fn show_update_settings(&self) {
         if let Some(ui) = self.ui.upgrade() {

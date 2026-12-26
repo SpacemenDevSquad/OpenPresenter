@@ -304,6 +304,60 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Click, then Shift-click: the run is chosen and named at the bottom; Import… asks for a theme, then a category | | | |
 | The deck's slides hold as many lines as the theme allows, with small raised verse numbers; Song info shows the translation | | | |
 
+## Networking and remotes
+
+| Test | macOS | Windows | Linux |
+|---|---|---|---|
+| Settings → Connections shows Displays, Networking and Remote Controller; the sidebar's links scroll to each | | | |
+| Listen on the network: "Listening at http://…:8543", and under it "Make sure your firewall is off or allows port 8543"; a device's browser at that address gets nothing (refused) until the Web Remote is downloaded | | | |
+| The port can't be changed while listening; changed while off, it is used next time | | | |
+| Another program on the port (`python3 -m http.server 8543`): turning networking on says the port is in use, and the switch turns off | | | |
+| Quit with networking on: the next launch listens again without slowing startup | | | |
+| The system's firewall asks once, the first time OpenPresenter listens | | | |
+| Host Web Remote is grayed out until Download is clicked; Download shows the version and size, then Check for Updates says "Up to date." | | | |
+| With Host Web Remote off, a device at the address is refused; on, it gets the remote, and its corner says Connected | | | |
+| Offline, Download says it couldn't contact GitHub | | | |
+| With networking and Host Web Remote on, a QR code as tall as the Web Remote options sits beside them; a phone's camera opens the remote from it. It goes when either is turned off | | | |
+| The address after "Listening at" can be selected with the mouse and copied | | | |
+| Download: the top bar's downloads bar fills, and hovering says it is the Web Remote; with a Bible translation downloading too, hovering lists both | | | |
+| Delete… is red | | | |
+| With many displays or paired devices, their boxes stay the same size and scroll | | | |
+| Delete… asks, then removes the files; Host Web Remote turns off and grays out | | | |
+| Check for updates on launch: with an older version installed (edit version.json), a minute after launch it offers the newer one | | | |
+| Check for updates on launch is grayed out until the Web Remote is downloaded | | | |
+| The displays box is a third taller and as wide as the page | | | |
+| "Require password for new devices" grays out with "Allow new devices" off; unchecked, the password field hides | | | |
+| With Allow Controller off, the Web Remote says "Nothing to connect to"; turned on, a Controller button appears without reloading | | | |
+| Controller on a new device: it shows in OpenPresenter's devices box with a green PAIRING: XXX-XXX matching the device's code; a wrong password says so; the right one pairs, with the name in the device's navbar | | | |
+| The device's name is in its navbar; the pencil edits it in place (Enter or tapping away saves, Esc cancels, 20 characters at most), and OpenPresenter's list follows within a moment, while pairing too | | | |
+| The trash icon on a pairing device stops it, and the device says OpenPresenter stopped the pairing | | | |
+| Paired devices say Connected (blue) or Disconnected (red), with only a trash icon | | | |
+| Under Web Remote: "Works in Chrome 96+, Firefox 105+ and Safari 16.4+", read from the downloaded remote | | | |
+| A fresh library: everything under Networking and Remote Controller is off except Check for updates on launch | | | |
+| A browser too old for the remote (Safari 13) says it is too old instead of waiting | | | |
+| Without a required password, a device pairs with none; required but empty, it is refused | | | |
+| A paired device reopened starts at home; tapping Controller signs in without pairing, also with Allow new devices off |
+| The logo goes home, and OpenPresenter shows the device Disconnected; Controller connects it again |
+| Home's Controller card rises into view each time home shows; every screen change fades (350 ms) |
+| On a phone's width the navbar shows the logo and OpenPresenter, the name and only the green or red dot | | | |
+| Removing a device in OpenPresenter sends it home, and it has to pair again | | | |
+| Restarting OpenPresenter with a device open: it reconnects and signs in again on its own | | | |
+| Controller: with no playlist, Previous and Next are grayed out; with nothing live, Previous is grayed out and Next shows the first slide; at the last slide Next grays out, at the first Previous does; slides turned off are skipped | | | |
+| Controller → Macros: the pinned macros with their symbols; tapping runs one, lit (and not tappable) until it is done; pinning or unpinning one in OpenPresenter changes the list | | | |
+| Controller → Props: each prop's picture and name; tapping puts it on every display (lit), again takes it off; one put on in OpenPresenter or by a macro lights up; a prop added or edited in Overlays shows within a second | | | |
+| Controller: Previous and Next are arrows of the same size; each press flashes the theme's highlight and fades back (350 ms); tapping quickly never zooms on an iPhone (pinching still does) | | | |
+| On the Web Remote's Slides view, tapping a slide makes it live on OpenPresenter; after an unsaved edit to the playlist, tapping does nothing until it is saved | | | |
+| The Web Remote matches Settings → UI Theme (Violet, Dark, Orange), also on its home and pairing screens; changing the theme changes open remotes at once; reopened, it starts in the last theme | | | |
+| Controller → Timers: start, stop and reset match OpenPresenter's list; a running one counts down on the device within a second of OpenPresenter; one that keeps counting goes red below zero; a time-of-day timer shows its time until started | | | |
+| Controller with the OpenPresenter Examples playlist open: "Getting slides" once, then the live slide above Previous and Next, as on the display (fonts, pictures, shapes); a video shows its poster, a camera or display a gray box | | | |
+| Change slides in OpenPresenter: the remote follows at once; reload the remote: the slide shows again without fetching (no "Getting slides") | | | |
+| Tap Next with OpenPresenter's network off: "Going to the next slide" stays; turn networking back on: it goes to the next slide once, and the line goes; tapping Previous while waiting changes the line to "Going back a slide" | | | |
+| Edit a slide in OpenPresenter: the remote keeps the saved slide until Save (or an autosave); then only the changed pictures are fetched | | | |
+| A new playlist never saved: the remote says "Please save the playlist on OpenPresenter to view the slides." until it is saved | | | |
+| Add a slide without saving and make it live: the remote shows an X and the same message | | | |
+| An older remote or OpenPresenter (different data): "Update OpenPresenter or the Web Remote to see slides", and the buttons still work | | | |
+| Safari 14 or Chrome 90: "Slides can't show in this browser", and the buttons still work | | | |
+
 ## Reference hardware
 
 Potato macOS: a ~2015 Intel Mac with macOS 10.15. Potato Windows: a ~2015 Intel laptop with integrated graphics, 8 GB and Windows 10.

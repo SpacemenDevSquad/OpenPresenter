@@ -1,9 +1,9 @@
 //! Working with the blocks of the open macro.
 
 use crate::controller::Controller;
-use crate::controller::macros::canvas::Canvas;
-use crate::controller::macros::canvas::kinds::is_set;
-use crate::controller::macros::canvas::values::{Choice, Value};
+use macros::canvas::Canvas;
+use macros::canvas::kinds::is_set;
+use macros::canvas::values::{Choice, Value};
 
 /// How far (canvas units) pasted blocks go from the copied ones.
 pub(crate) const PASTE_OFFSET: f32 = 24.0;

@@ -29,6 +29,7 @@ Replace `1.2.0` below with the version: `1.2.0`, or `1.2.0-beta.1` for a pre-rel
 4. **Approve the signing:** open the run, then **Review deployments → release → Approve and deploy**. Only approve a run you started.
 5. **Try the draft's installers**, check the notes, and **Publish release**. Nothing is public before that.
 6. **Check it.** Within ten minutes, [the download page](https://openpresenter.org/download) and [`latest.json`](https://openpresenter.org/updates/latest.json) show the new version, and an older copy finds it with **Check Now**. For a pre-release, tick the boxes above; its file is [`pre-release/latest.json`](https://openpresenter.org/updates/pre-release/latest.json).
+7. **Release the Web Remote the same day** ([OpenPresenter-Remote-Web](https://github.com/SpacemenDevSquad/OpenPresenter-Remote-Web), its `docs/releases.md`). Its release builds the slide renderer from `main`, and remotes draw slides only with a renderer from the same data types, so every OpenPresenter release has one beside it.
 
 To only try the installers, use **Actions → Release → Run workflow**. No release is made.
 

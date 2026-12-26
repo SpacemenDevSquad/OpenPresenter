@@ -19,6 +19,12 @@ pub(crate) fn with_controller(action: impl FnOnce(&mut Controller)) {
     });
 }
 
+/// Runs `action` with the controller on the window thread, from any thread,
+/// once the window gets to it. Dropped if the window has closed.
+pub(crate) fn with_controller_later(action: impl FnOnce(&mut Controller) + Send + 'static) {
+    let _ = slint::invoke_from_event_loop(move || with_controller(action));
+}
+
 /// Runs `action` with the controller unless it is already in use (for
 /// example while it shows a dialog). Returns false if it was in use.
 pub(crate) fn try_with_controller(action: impl FnOnce(&mut Controller)) -> bool {

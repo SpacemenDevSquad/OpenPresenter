@@ -10,7 +10,6 @@ The program that puts slides, videos and sounds on the displays, and keeps them 
 | [`src/cli.rs`](src/cli.rs) | Reads the few command-line options, which are for troubleshooting. |
 | [`src/server.rs`](src/server.rs) | Listens for the operator and passes messages both ways, on threads of its own so the displays never wait. |
 | [`src/server/log_throttle.rs`](src/server/log_throttle.rs) | One log line a minute for clients that keep reconnecting. |
-| [`src/gstreamer_setup.rs`](src/gstreamer_setup.rs) | Starts GStreamer, using the plugins that come with an installed copy, and lists devices one list at a time, starting the device providers itself. |
 
 ## `src/app/`
 
@@ -40,6 +39,7 @@ The heart of the program: the thread that owns the windows on the displays and k
 | [`src/app/playing/live_input.rs`](src/app/playing/live_input.rs) | Runs the cameras, displays and sound inputs on the live slide. |
 | [`src/app/playing/volume.rs`](src/app/playing/volume.rs) | Works out how loud everything is. |
 | [`src/app/playing/video_error.rs`](src/app/playing/video_error.rs) | Says on the display that a video can't play. |
+| [`src/app/playing/wake.rs`](src/app/playing/wake.rs) | Lets players wake the window thread for a new picture or a lost sound device. |
 
 ## `src/audio/`
 
@@ -93,7 +93,6 @@ Cameras, capture cards, displays and sound inputs that are shown or heard on a s
 | [`src/live_input/mod.rs`](src/live_input/mod.rs) | Starts and stops a live input, and hands over its newest picture. |
 | [`src/live_input/pipelines.rs`](src/live_input/pipelines.rs) | Builds the GStreamer pipelines for each kind of input. |
 | [`src/live_input/camera_modes.rs`](src/live_input/camera_modes.rs) | Picks the size and speed a camera runs at. |
-| [`src/live_input/screen_source.rs`](src/live_input/screen_source.rs) | Captures a display, in each system's own way. |
 
 ## `src/slides/`
 

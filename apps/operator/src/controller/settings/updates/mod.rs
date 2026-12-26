@@ -82,10 +82,8 @@ impl Controller {
             .name("update-check".into())
             .spawn(move || {
                 let found = ::updates::check(crate::cli::VERSION, pre_releases);
-                let _ = slint::invoke_from_event_loop(move || {
-                    crate::controller::with_controller(|controller| {
-                        controller.update_checked(found, asked)
-                    });
+                crate::controller::with_controller_later(move |controller| {
+                    controller.update_checked(found, asked)
                 });
             });
         if let Err(error) = spawned {

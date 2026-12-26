@@ -24,6 +24,7 @@ impl Controller {
             let digits = number.map(|number| number.to_string()).unwrap_or_default();
             self.save_setting(CCLI_LICENSE_SETTING, &digits);
             self.send_ccli_license();
+            self.offer_playlist_to_remotes();
         }
         self.show_ccli_license();
     }

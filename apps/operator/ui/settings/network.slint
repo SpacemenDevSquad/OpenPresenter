@@ -1,0 +1,130 @@
+// Settings → Connections → Networking (ADR-0023): listening on the local
+// network, and the settings Remote Controller shares with it.
+
+import { CheckBox } from "../controls/check_box.slint";
+import { TextField } from "../controls/text_field.slint";
+import { Theme } from "../theme/theme.slint";
+
+// A paired device, or one pairing now (`pairing-code` "123-456", and its
+// `connection` to stop it with; `id` is unused).
+export struct RemoteDeviceRow {
+    id: int,
+    name: string,
+    connected: bool,
+    pairing-code: string,
+    connection: int,
+}
+
+export global NetworkSettings {
+    // Networking: the switch, the port (as typed; it can't change while
+    // listening, `locked`), and where remotes can find OpenPresenter.
+    in-out property <bool> listening;
+    in property <bool> locked;
+    in-out property <string> port;
+    in property <string> status;
+    // The address browsers open ("" when it isn't known), shown after
+    // `status` so it can be selected and copied.
+    in property <string> address;
+    // While listening: a reminder about the firewall, with the port.
+    in property <string> firewall;
+    callback set-listening(bool);
+    callback set-port(string);
+    // The web remote: the version downloaded ("" for none) and its size,
+    // whether browsers are given it, and downloading, checking or deleting
+    // it (`web-busy` while fetching, then what happened).
+    in property <string> web-version;
+    in property <string> web-size;
+    // The oldest browsers the downloaded Web Remote works in, as it says
+    // ("" when it doesn't).
+    in property <string> web-browsers;
+    in-out property <bool> host-web;
+    in property <bool> web-busy;
+    in property <string> web-status;
+    // While the Web Remote is hosted at an address: that address as a QR
+    // code, one pixel a module.
+    in property <bool> show-web-qr;
+    in property <image> web-qr;
+    in-out property <bool> check-web-on-launch;
+    in-out property <bool> web-pre-releases;
+    callback set-host-web(bool);
+    callback fetch-web();
+    callback delete-web();
+    callback set-check-web-on-launch(bool);
+    callback set-web-pre-releases(bool);
+    // Remote Controller: the switches, the password new devices pair with
+    // when it is required, and the devices: pairing now, then paired.
+    // Devices choose their own names.
+    in-out property <bool> controller;
+    in-out property <bool> allow-new;
+    in-out property <bool> require-password;
+    in-out property <string> password;
+    in property <[RemoteDeviceRow]> devices;
+    callback set-controller(bool);
+    callback set-allow-new(bool);
+    callback set-require-password(bool);
+    callback set-password(string);
+    callback remove-device(int);
+    callback stop-pairing(int);
+    callback shown();
+}
+
+// The section.
+export component NetworkOptions inherits VerticalLayout {
+    padding: 22px;
+    spacing: 10px;
+    alignment: start;
+    init => { NetworkSettings.shown(); }
+    Text {
+        text: "Networking";
+        font-size: 18px;
+        font-weight: 600;
+        color: Theme.text;
+    }
+    CheckBox {
+        text: "Listen on the network";
+        checked <=> NetworkSettings.listening;
+        toggled => { NetworkSettings.set-listening(self.checked); }
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        Text {
+            text: "Port";
+            color: Theme.text;
+            vertical-alignment: center;
+            width: 120px;
+        }
+        TextField {
+            width: 160px;
+            text <=> NetworkSettings.port;
+            enabled: !NetworkSettings.locked;
+            input-type: number;
+            accepted(text) => { NetworkSettings.set-port(text); }
+            changed has-focus => {
+                if !self.has-focus {
+                    NetworkSettings.set-port(self.text);
+                }
+            }
+        }
+    }
+    if NetworkSettings.status != "": HorizontalLayout {
+        spacing: 4px;
+        alignment: start;
+        Text {
+            text: NetworkSettings.status;
+            color: Theme.muted-text;
+        }
+        // Selectable, to copy into a message or a browser.
+        if NetworkSettings.address != "": TextInput {
+            text: NetworkSettings.address;
+            read-only: true;
+            single-line: true;
+            color: Theme.muted-text;
+            selection-background-color: Theme.hover;
+        }
+    }
+    if NetworkSettings.firewall != "": Text {
+        text: NetworkSettings.firewall;
+        color: Theme.muted-text;
+    }
+}

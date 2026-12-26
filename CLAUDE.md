@@ -23,6 +23,10 @@ cargo deny check                   # after changing dependencies
 python3 .github/scripts/check-layout.py  # file length, and no tests in src/
 ```
 
+## On its own
+
+This repository stands alone. Its checks, tests and CI test only OpenPresenter: none builds or runs the web remote (OpenPresenter-Remote-Web) or checks the two together. Working together is tried by hand by the owner. Code and files only the web remote uses, such as its slide renderer, live in its repository.
+
 ## One step at a time
 
 - Each branch is one feature or one bug fix. Nothing for other features, not even partly: no placeholders, unused parameters or abstractions "for later". New ideas go in `docs/features.md` as ⬜.
@@ -49,7 +53,10 @@ python3 .github/scripts/check-layout.py  # file length, and no tests in src/
 | `crates/media` | Converting and previewing pictures, video, sound and live sources |
 | `crates/import-*` | One crate per format |
 | `crates/scripture` | Downloading Bible translations and the files they are kept in; listing YouVersion's |
+| `crates/network` | The server on the local network: the remote's pages, and remotes' connections |
 | `crates/logs`, `updates` | Log and crash files; signed updates |
+| `crates/macros` | Macros without a window: the canvas's blocks, running them, and timers |
+| `crates/https` | The one HTTPS client, for updates, Bible translations and the Web Remote |
 
 - The two programs talk **only** through `crates/protocol`. The output must keep running if the operator crashes.
 - The database is storage, not a channel. Each table has one writer: the output engine writes `displays`, the operator the rest.
@@ -76,7 +83,7 @@ It must run well on a ten-year-old laptop. Breaking one of these budgets is a bu
 | Transitions | Steady 60 fps on the reference hardware (`docs/user_testing.md`) |
 | Idle CPU and GPU | Near zero |
 | Memory, both programs, typical library | Under 300 MB |
-| Installed size | Goal: under 100 MB (macOS is at about 110) |
+| Installed size | Under 150 MB (macOS is at about 112) |
 
 - Draw a slide once and show it many times. Never lay out or draw text per frame.
 - Redraw only when something changes. Idle is near zero CPU and GPU.

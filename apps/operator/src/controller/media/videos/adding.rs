@@ -53,10 +53,8 @@ impl Controller {
                                 .is_some();
                             (!has_one).then(|| make_poster(&folder, video)).flatten()
                         });
-                    let _ = slint::invoke_from_event_loop(move || {
-                        crate::controller::with_controller(|controller| {
-                            controller.video_added(place, name, result, poster);
-                        });
+                    crate::controller::with_controller_later(move |controller| {
+                        controller.video_added(place, name, result, poster);
                     });
                 });
             if let Err(error) = spawned {
@@ -135,10 +133,8 @@ impl Controller {
                 if posters.is_empty() {
                     return;
                 }
-                let _ = slint::invoke_from_event_loop(move || {
-                    crate::controller::with_controller(|controller| {
-                        controller.posters_made(posters)
-                    });
+                crate::controller::with_controller_later(move |controller| {
+                    controller.posters_made(posters)
                 });
             });
         if let Err(error) = spawned {

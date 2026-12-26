@@ -10,7 +10,7 @@ fn the_default_output_needs_no_device() {
 
 #[test]
 fn a_device_that_isnt_plugged_in_plays_nothing() {
-    if crate::gstreamer_setup::init().is_err() {
+    if media::gstreamer_setup::init().is_err() {
         return;
     }
     let mut output = AudioOutput::default();

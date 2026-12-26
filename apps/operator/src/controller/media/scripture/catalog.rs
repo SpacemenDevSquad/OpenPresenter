@@ -48,10 +48,8 @@ impl Controller {
                         listings
                     })
                     .map_err(|error| super::problem("Couldn't get the list", &error));
-                let _ = slint::invoke_from_event_loop(move || {
-                    crate::controller::with_controller(|controller| {
-                        controller.translations_fetched(result);
-                    });
+                crate::controller::with_controller_later(move |controller| {
+                    controller.translations_fetched(result);
                 });
             });
         if let Err(error) = spawned {

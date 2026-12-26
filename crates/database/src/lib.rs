@@ -51,6 +51,9 @@
 //!   pin, hotkey and blocks (JSON).
 //! - `timers`: the quick menu's timers, each with its name, place in the
 //!   list, what it counts down (JSON) and whether it counts past zero.
+//! - `remote_devices` (ADR-0023): the devices paired to control
+//!   OpenPresenter over the network, each with its name, secret key and
+//!   when it paired and was last seen.
 
 mod connection;
 mod designs;
@@ -62,6 +65,7 @@ mod media;
 mod paths;
 mod place;
 mod prerelease;
+mod remote_devices;
 mod schema;
 mod settings;
 mod timers;
@@ -75,12 +79,13 @@ pub use macros::MacroId;
 pub use media::pictures::PictureInfo;
 pub use paths::{
     FILE_NAME, fonts_folder, images_folder, library_path, media_folder, scripture_folder,
-    sounds_folder, videos_folder,
+    sounds_folder, videos_folder, web_files_folder,
 };
 pub use place::backups::{Backup, backup_folder_in, backups_in, make_backup};
 pub use place::change::LibraryChange;
 pub use place::location::Place;
 pub use prerelease::set_aside_prerelease;
+pub use remote_devices::{RemoteDevice, RemoteDeviceId};
 use rusqlite::Connection;
 pub use schema::{APPLICATION_ID, SCHEMA_VERSION};
 pub use timers::TimerId;

@@ -1,5 +1,5 @@
-use crate::audio::output::device_id;
 use crate::live_input::{LivePlayer, LiveSettings, Picture};
+use media::gstreamer_setup::device_id;
 use std::sync::mpsc;
 use std::time::Duration;
 
@@ -36,11 +36,11 @@ fn a_camera_that_isnt_plugged_in_shows_nothing() {
 #[test]
 fn a_real_camera_gives_pictures_at_the_size_asked() {
     if std::env::var_os("OPENPRESENTER_CAMERA_TEST").is_none()
-        || crate::gstreamer_setup::init().is_err()
+        || media::gstreamer_setup::init().is_err()
     {
         return;
     }
-    let camera = crate::gstreamer_setup::devices_of("Video/Source")
+    let camera = media::gstreamer_setup::devices_of("Video/Source")
         .expect("lists devices")
         .into_iter()
         .next()

@@ -2,7 +2,7 @@
 
 use crate::error::UpdateError;
 use crate::source::{
-    MANIFEST_URL, PRE_RELEASE_MANIFEST_URL, PUBLIC_KEY, TIMEOUT, agent, fetch, public_key,
+    MANIFEST_URL, PRE_RELEASE_MANIFEST_URL, PUBLIC_KEY, TIMEOUT, fetch, public_key,
 };
 use crate::version::Version;
 use serde::Deserialize;
@@ -58,7 +58,7 @@ pub fn platform() -> String {
 /// Blocking: up to 20 seconds.
 pub fn check(current: &str, pre_releases: bool) -> Result<Check, UpdateError> {
     let key = public_key(PUBLIC_KEY)?;
-    let agent = agent(Some(TIMEOUT));
+    let agent = https::agent(Some(TIMEOUT));
     let address = if pre_releases {
         PRE_RELEASE_MANIFEST_URL
     } else {
