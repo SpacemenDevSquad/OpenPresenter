@@ -27,7 +27,7 @@ pub enum Buttons {
 
 impl Buttons {
     /// The words on the buttons, first to last.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
     pub(crate) fn labels(&self) -> Vec<&str> {
         match self {
             Buttons::Ok => vec!["OK"],
@@ -52,7 +52,7 @@ impl Answer {
     /// The answer for the button at `index` of `count` buttons. Anything
     /// else (the dialog was closed, or the system answered oddly) is the
     /// last button, which is the safe one.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
     pub(crate) fn of_button(index: usize, count: usize) -> Answer {
         let chosen = if index < count {
             index
@@ -102,6 +102,12 @@ impl Message {
     #[cfg(target_os = "macos")]
     pub fn show(&self) -> Answer {
         crate::macos::alert::show(self)
+    }
+
+    /// Shows the message and waits for a button.
+    #[cfg(target_os = "windows")]
+    pub fn show(&self) -> Answer {
+        crate::win32::message::show(self)
     }
 }
 

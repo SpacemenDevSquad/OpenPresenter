@@ -89,7 +89,7 @@ pub const THE_APP: &[Credit] = &[
         "https://github.com/madsmtm/objc2",
     ),
     credit(
-        "windows and windows-sys",
+        "windows, windows-numerics and windows-sys",
         "Windows windows and dialogs",
         MIT_APACHE,
         "https://github.com/microsoft/windows-rs",

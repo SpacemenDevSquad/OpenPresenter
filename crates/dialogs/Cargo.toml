@@ -18,6 +18,7 @@ objc2-foundation.workspace = true
 [target.'cfg(target_os = "windows")'.dependencies]
 tracing.workspace = true
 windows.workspace = true
+windows-numerics.workspace = true
 
 [lints]
 workspace = true

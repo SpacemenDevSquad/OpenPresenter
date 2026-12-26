@@ -9,8 +9,12 @@
 //! with the app's icon on it. The panels filter by file extension the way
 //! macOS 10.15 can, so nothing here needs a newer system.
 //!
-//! On Windows these are the system's open and save dialogs. Save adds the
-//! first filter's extension when people leave it out.
+//! On Windows the open and save dialogs are the system's; Save adds the
+//! first filter's extension when people leave it out. Messages are a
+//! window of our own in the app's colors and font (`set_look`), with the
+//! app's icon, or for a warning or an error our own triangle with the
+//! app's icon on it. Windows' own message box can't show either; it is
+//! only used if our window can't be made.
 //!
 //! Limits: no dialog is attached to a window as a sheet, and a dialog can't
 //! hold anything but its text and buttons.
@@ -25,3 +29,5 @@ mod win32;
 
 pub use files::FileDialog;
 pub use message::{Answer, Buttons, Level, Message};
+#[cfg(target_os = "windows")]
+pub use win32::look::{Look, Rgba, set_look};

@@ -19,8 +19,7 @@ pub(crate) struct Filter {
 }
 
 /// A dialog to open or save files, set up step by step and then shown with
-/// one of [`pick_file`](Self::pick_file), [`pick_files`](Self::pick_files),
-/// [`pick_folder`](Self::pick_folder) or [`save_file`](Self::save_file).
+/// one of `pick_file`, `pick_files`, `pick_folder` or `save_file`.
 /// Each returns `None` if it was cancelled.
 #[derive(Debug, Clone, Default)]
 pub struct FileDialog {

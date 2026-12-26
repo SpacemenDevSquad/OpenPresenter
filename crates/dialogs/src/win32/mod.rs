@@ -1,10 +1,13 @@
-//! Windows: the system's open and save dialogs (COM).
+//! Windows: the system's open and save dialogs (COM), and messages in a
+//! window of our own.
 
 // The Windows calls are `unsafe` in the windows crate; each block says why
 // it is sound.
 #![allow(unsafe_code)]
 
 pub(crate) mod files;
+pub(crate) mod look;
+pub(crate) mod message;
 
 use std::path::PathBuf;
 use windows::Win32::System::Com::{
