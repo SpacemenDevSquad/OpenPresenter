@@ -21,11 +21,17 @@ impl Controller {
         if let Some(choice) = saved.and_then(|saved| place_of(&saved)) {
             ui.global::<Theme>().set_choice(choice);
         }
+        #[cfg(target_os = "windows")]
+        crate::messages::look::follow_theme(&ui);
     }
 
     /// Another theme was chosen (the window already shows it).
     pub fn ui_theme_changed(&self) {
         let choice = self.ui_theme();
+        #[cfg(target_os = "windows")]
+        if let Some(ui) = self.ui.upgrade() {
+            crate::messages::look::follow_theme(&ui);
+        }
         if let Some(playback) = &self.playback {
             playback.window.global::<Theme>().set_choice(choice);
         }

@@ -3,6 +3,7 @@
 use crate::controller::Controller;
 use crate::controller::media::sounds;
 use crate::controller::window::show_error;
+use crate::messages::{Answer, Level, Message, three, two};
 use std::path::Path;
 
 impl Controller {
@@ -37,9 +38,14 @@ impl Controller {
     /// File → Import Playlist → OpenPresenter Bundle (.opb)… (ADR-0004):
     /// opens a bundle as a new playlist.
     pub fn file_import_bundle(&mut self) {
-        if !self.confirm_discard() {
-            return;
-        }
+        self.confirm_discard(|controller, go_on| {
+            if go_on {
+                controller.choose_bundle();
+            }
+        });
+    }
+
+    fn choose_bundle(&mut self) {
         let Some(path) = dialogs::FileDialog::new()
             .set_title("Import a playlist bundle")
             .add_filter(
@@ -61,53 +67,52 @@ impl Controller {
         // No videos: a bundle adds nothing to a playlist file (.opp).
         // Sounds don't count: they travel in .opp files (ADR-0012).
         if model::videos_used(self.presentation.slides()).is_empty() {
-            let answer = rfd::MessageDialog::new()
-                .set_level(rfd::MessageLevel::Info)
-                .set_title("This playlist has no videos")
-                .set_description(
-                    "A bundle is for taking a playlist's videos along. Without videos, a \
-                     playlist file (.opp) holds the same and can be saved to.",
-                )
-                .set_buttons(rfd::MessageButtons::YesNoCancelCustom(
-                    "Save As .opp…".into(),
-                    "Export Anyway".into(),
-                    "Cancel".into(),
-                ))
-                .show();
-            match answer {
-                rfd::MessageDialogResult::Custom(choice) if choice == "Save As .opp…" => {
-                    self.file_save_as();
-                    return;
+            let message = Message::new(
+                Level::Information,
+                "This playlist has no videos",
+                "A bundle is for taking a playlist's videos along. Without videos, a playlist \
+                 file (.opp) holds the same and can be saved to.",
+            )
+            .with_buttons(three("Save As .opp…", "Export Anyway", "Cancel"));
+            self.ask(message, |controller, answer| match answer {
+                Answer::First => {
+                    controller.file_save_as();
                 }
-                rfd::MessageDialogResult::Yes => {
-                    self.file_save_as();
-                    return;
-                }
-                rfd::MessageDialogResult::Custom(choice) if choice == "Export Anyway" => {}
-                rfd::MessageDialogResult::No => {}
-                _ => return,
-            }
+                Answer::Second => controller.export_bundle_unless_missing(),
+                Answer::Third => {}
+            });
+            return;
         }
+        self.export_bundle_unless_missing();
+    }
+
+    /// Names the videos that can't go in the bundle, and exports only if
+    /// the user agrees.
+    fn export_bundle_unless_missing(&mut self) {
         let missing = self.missing_videos(self.presentation.slides());
-        if !missing.is_empty() {
-            let answer = rfd::MessageDialog::new()
-                .set_level(rfd::MessageLevel::Warning)
-                .set_title("Some videos are missing")
-                .set_description(format!(
-                    "These videos aren't in OpenPresenter's videos folder, so they can't go in \
-                     the bundle:\n\n{}\n\nExport without them? Their slides will show \
-                     \"Video File Missing\".",
-                    missing.join("\n")
-                ))
-                .set_buttons(rfd::MessageButtons::OkCancelCustom(
-                    "Export".into(),
-                    "Cancel".into(),
-                ))
-                .show();
-            if !matches!(answer, rfd::MessageDialogResult::Custom(choice) if choice == "Export") {
-                return;
-            }
+        if missing.is_empty() {
+            return self.export_bundle();
         }
+        let message = Message::new(
+            Level::Warning,
+            "Some videos are missing",
+            format!(
+                "These videos aren't in OpenPresenter's videos folder, so they can't go in the \
+                 bundle:\n\n{}\n\nExport without them? Their slides will show \"Video File \
+                 Missing\".",
+                missing.join("\n")
+            ),
+        )
+        .with_buttons(two("Export", "Cancel"));
+        self.ask(message, |controller, answer| {
+            if answer == Answer::First {
+                controller.export_bundle();
+            }
+        });
+    }
+
+    /// Asks where to save the bundle, and writes it.
+    fn export_bundle(&mut self) {
         let name = self
             .file
             .as_ref()

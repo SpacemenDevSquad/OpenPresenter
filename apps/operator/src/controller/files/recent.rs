@@ -80,10 +80,11 @@ impl Controller {
             );
             return;
         }
-        if !self.confirm_discard() {
-            return;
-        }
-        self.open_path(&path);
+        self.confirm_discard(move |controller, go_on| {
+            if go_on {
+                controller.open_path(&path);
+            }
+        });
     }
 
     /// Quitting: remembers the open playlist's file (none if it has none),

@@ -3,6 +3,7 @@
 //! notice after a crash. The log files themselves are the `logs` crate's.
 
 use crate::controller::Controller;
+use crate::messages::{Answer, Level, Message, two};
 use crate::ui;
 use slint::ComponentHandle;
 
@@ -67,25 +68,25 @@ impl Controller {
     /// Settings → Developer → Purge Logs…: after asking, deletes the logs and
     /// crash files, except the logs being written now.
     pub fn purge_logs(&mut self) {
-        let answer = rfd::MessageDialog::new()
-            .set_level(rfd::MessageLevel::Warning)
-            .set_title("Purge all logs?")
-            .set_description("Every log and crash file is deleted, except this session's.")
-            .set_buttons(rfd::MessageButtons::OkCancelCustom(
-                "Purge".into(),
-                "Cancel".into(),
-            ))
-            .show();
-        if !matches!(answer, rfd::MessageDialogResult::Custom(choice) if choice == "Purge") {
-            return;
-        }
-        match logs::purge() {
-            Ok(removed) => tracing::info!(files = removed, "purged the logs"),
-            Err(error) => {
-                crate::controller::window::show_error("Couldn't purge the logs", &error.to_string())
+        let message = Message::new(
+            Level::Warning,
+            "Purge all logs?",
+            "Every log and crash file is deleted, except this session's.",
+        )
+        .with_buttons(two("Purge", "Cancel"));
+        self.ask(message, |controller, answer| {
+            if answer != Answer::First {
+                return;
             }
-        }
-        self.show_logging_settings();
+            match logs::purge() {
+                Ok(removed) => tracing::info!(files = removed, "purged the logs"),
+                Err(error) => crate::controller::window::show_error(
+                    "Couldn't purge the logs",
+                    &error.to_string(),
+                ),
+            }
+            controller.show_logging_settings();
+        });
     }
 
     /// At startup: if a program crashed since the last notice, says so and
@@ -103,18 +104,16 @@ impl Controller {
         {
             tracing::warn!(%error, "couldn't note the crash notice as shown");
         }
-        let answer = rfd::MessageDialog::new()
-            .set_level(rfd::MessageLevel::Info)
-            .set_title("OpenPresenter closed unexpectedly")
-            .set_description("A crash log was saved on this computer.")
-            .set_buttons(rfd::MessageButtons::OkCancelCustom(
-                "Open Logs Folder".into(),
-                "OK".into(),
-            ))
-            .show();
-        if matches!(answer, rfd::MessageDialogResult::Custom(choice) if choice == "Open Logs Folder")
-        {
-            self.open_logs_folder();
-        }
+        let message = Message::new(
+            Level::Information,
+            "OpenPresenter closed unexpectedly",
+            "A crash log was saved on this computer.",
+        )
+        .with_buttons(two("Open Logs Folder", "OK"));
+        self.ask(message, |controller, answer| {
+            if answer == Answer::First {
+                controller.open_logs_folder();
+            }
+        });
     }
 }

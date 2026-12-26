@@ -3,6 +3,7 @@
 
 import { CategoryDialog } from "../dialogs/category.slint";
 import { ConfirmDialog } from "../dialogs/confirm.slint";
+import { MessageDialog } from "../dialogs/message.slint";
 import { ConflictDialog } from "../dialogs/conflict.slint";
 import { NameDialog } from "../dialogs/name.slint";
 import { ProgressDialog } from "../dialogs/progress.slint";
@@ -22,7 +23,7 @@ import { Show } from "show.slint";
 export component LiveKeys inherits FocusScope {
     property <bool> dialog-open: Displays.add-dialog-open || Displays.trial-display != ""
         || CategoryDialog.open || ConflictDialog.open
-        || ConfirmDialog.open || NameDialog.open
+        || ConfirmDialog.open || MessageDialog.open || NameDialog.open
         || UpdateDialog.open || ProgressDialog.open || RestoreDialog.open
         || AddSong.import-open || AddSong.paste-open
         || ThemeDialog.open || Files.importing;

@@ -28,10 +28,5 @@ impl Controller {
 
 pub(crate) fn show_error(title: &str, message: &str) {
     tracing::error!(%message, "{title}");
-    rfd::MessageDialog::new()
-        .set_level(rfd::MessageLevel::Error)
-        .set_title(title)
-        .set_description(message)
-        .set_buttons(rfd::MessageButtons::Ok)
-        .show();
+    crate::messages::tell(crate::messages::Level::Error, title, message);
 }

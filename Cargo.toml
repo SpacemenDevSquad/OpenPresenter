@@ -81,15 +81,14 @@ ashpd = { version = "0.13", default-features = false, features = ["async-io", "f
 interprocess = "2"
 serde_json = "1"
 
-# Operator UI (apps/operator only). Slint under its GPL-3.0-only option;
-# rfd shows the OS's native open/save dialogs. See ADR-0001.
+# Operator UI (apps/operator only). Slint under its GPL-3.0-only option.
+# See ADR-0001.
 # Without the system tray, which nothing uses (on Linux it also brings ksni).
 slint = { version = "1.19", default-features = false, features = ["std", "backend-default", "renderer-femtovg", "renderer-software", "accessibility", "compat-1-2"] }
 slint-build = "1.19"
 # Clicks through the real UI in tests, with no window (tests only). Its
 # version goes with slint's.
 i-slint-backend-testing = "1.19"
-rfd = "0.18"
 # Hotkeys that run macros while another app is in front (ADR-0015).
 global-hotkey = "0.10"
 # The local time of day, for timers counting down to one (ADR-0014). Already

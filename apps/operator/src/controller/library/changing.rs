@@ -8,6 +8,7 @@
 
 use crate::controller::Controller;
 use crate::controller::window::show_error;
+use crate::messages::{Answer, Level, Message, three, two};
 use crate::ui;
 use database::{DbError, LibraryChange, Place};
 use slint::ComponentHandle;
@@ -55,16 +56,21 @@ impl Controller {
         if folder == place.folder() {
             return;
         }
-        let change = match place.library_in(&folder) {
-            Ok(true) => ask_about_other(&folder),
-            Ok(false) => ask_to_move(&folder),
-            Err(error) => {
-                show_error("Couldn't use this folder", &error.to_string());
-                None
-            }
-        };
-        if let Some(change) = change {
-            self.change_library(change, "Moving the library");
+        match place.library_in(&folder) {
+            Ok(true) => self.ask(other_library(), move |controller, answer| {
+                let change = match answer {
+                    Answer::First => LibraryChange::Use(folder),
+                    Answer::Second => LibraryChange::Move(folder),
+                    Answer::Third => return,
+                };
+                controller.change_library(change, MOVING);
+            }),
+            Ok(false) => self.ask(moving_to(&folder), move |controller, answer| {
+                if answer == Answer::First {
+                    controller.change_library(LibraryChange::Move(folder), MOVING);
+                }
+            }),
+            Err(error) => show_error("Couldn't use this folder", &error.to_string()),
         }
     }
 
@@ -97,15 +103,17 @@ impl Controller {
             Err(error) => return show_error("Couldn't change the library", &error.to_string()),
         }
         self.library_work.restart = true;
-        if self.quit_now() {
-            let _ = slint::quit_event_loop();
-            return;
-        }
-        // Kept working after all.
-        self.library_work.restart = false;
-        if let Ok(place) = Place::here() {
-            place.cancel_change(&change);
-        }
+        self.quit_now(move |controller, quit| {
+            if quit {
+                let _ = slint::quit_event_loop();
+                return;
+            }
+            // Kept working after all.
+            controller.library_work.restart = false;
+            if let Ok(place) = Place::here() {
+                place.cancel_change(&change);
+            }
+        });
     }
 
     /// Opens the progress pop-up. `None` if something runs behind it
@@ -182,49 +190,30 @@ pub(crate) fn report_progress(stopped: Arc<AtomicBool>) -> impl FnMut(f32) -> Co
     }
 }
 
-const MOVE: &str = "Move and Reopen";
-const USE: &str = "Use That Library";
-const REPLACE: &str = "Replace It";
+/// The progress pop-up's title while the library moves.
+const MOVING: &str = "Moving the library";
 
-fn ask_to_move(folder: &Path) -> Option<LibraryChange> {
-    let answer = rfd::MessageDialog::new()
-        .set_level(rfd::MessageLevel::Info)
-        .set_title("Move the library?")
-        .set_description(format!(
+/// Asks before moving the library to `folder`.
+fn moving_to(folder: &Path) -> Message {
+    Message::new(
+        Level::Information,
+        "Move the library?",
+        format!(
             "It moves to {}. OpenPresenter closes and reopens, and the displays go dark meanwhile.",
             folder.display()
-        ))
-        .set_buttons(rfd::MessageButtons::OkCancelCustom(
-            MOVE.into(),
-            "Cancel".into(),
-        ))
-        .show();
-    matches!(answer, rfd::MessageDialogResult::Custom(choice) if choice == MOVE)
-        .then(|| LibraryChange::Move(folder.to_path_buf()))
+        ),
+    )
+    .with_buttons(two("Move and Reopen", "Cancel"))
 }
 
-fn ask_about_other(folder: &Path) -> Option<LibraryChange> {
-    let answer = rfd::MessageDialog::new()
-        .set_level(rfd::MessageLevel::Warning)
-        .set_title("There is already a library in this folder")
-        .set_description(
-            "Use it, and leave the present library where it is? Or replace it with the present \
-             one? A replaced library is kept in a folder beside it.\n\nOpenPresenter closes and \
-             reopens, and the displays go dark meanwhile.",
-        )
-        .set_buttons(rfd::MessageButtons::YesNoCancelCustom(
-            USE.into(),
-            REPLACE.into(),
-            "Cancel".into(),
-        ))
-        .show();
-    match answer {
-        rfd::MessageDialogResult::Custom(choice) if choice == USE => {
-            Some(LibraryChange::Use(folder.to_path_buf()))
-        }
-        rfd::MessageDialogResult::Custom(choice) if choice == REPLACE => {
-            Some(LibraryChange::Move(folder.to_path_buf()))
-        }
-        _ => None,
-    }
+/// Asks what to do with the library already in the folder chosen.
+fn other_library() -> Message {
+    Message::new(
+        Level::Warning,
+        "There is already a library in this folder",
+        "Use it, and leave the present library where it is? Or replace it with the present \
+         one? A replaced library is kept in a folder beside it.\n\nOpenPresenter closes and \
+         reopens, and the displays go dark meanwhile.",
+    )
+    .with_buttons(three("Use That Library", "Replace It", "Cancel"))
 }

@@ -4,6 +4,7 @@
 
 use crate::controller::Controller;
 use crate::controller::window::show_error;
+use crate::messages::{self, Answer, Level, Message, three, two};
 use crate::ui;
 use model::{Element, ImageBox, LibraryDeck, Slide, SlideSize, StoredImage};
 use slint::ComponentHandle;
@@ -211,29 +212,18 @@ fn deck_size(width: u32, height: u32) -> SlideSize {
 /// Neither PowerPoint nor LibreOffice is installed: says so, with buttons
 /// to get either.
 fn offer_converters() {
-    let get_powerpoint = "Get PowerPoint".to_string();
-    let get_libreoffice = "Get LibreOffice".to_string();
-    let answer = rfd::MessageDialog::new()
-        .set_level(rfd::MessageLevel::Warning)
-        .set_title("PowerPoint or LibreOffice is needed")
-        .set_description(
-            "OpenPresenter turns each PowerPoint slide into a picture using Microsoft PowerPoint \
-             or LibreOffice. Please install one of them, then import again.",
-        )
-        .set_buttons(rfd::MessageButtons::YesNoCancelCustom(
-            get_powerpoint.clone(),
-            get_libreoffice.clone(),
-            "Cancel".into(),
-        ))
-        .show();
-    let url = match answer {
-        rfd::MessageDialogResult::Custom(choice) if choice == get_powerpoint => POWERPOINT_URL,
-        rfd::MessageDialogResult::Custom(choice) if choice == get_libreoffice => LIBREOFFICE_URL,
-        _ => return,
-    };
-    if let Err(error) = open_link(url) {
-        show_error("Couldn't open the web page", &format!("{url}\n\n{error}"));
-    }
+    let message = Message::new(
+        Level::Warning,
+        "PowerPoint or LibreOffice is needed",
+        "OpenPresenter turns each PowerPoint slide into a picture using Microsoft PowerPoint or \
+         LibreOffice. Please install one of them, then import again.",
+    )
+    .with_buttons(three("Get PowerPoint", "Get LibreOffice", "Cancel"));
+    messages::ask(message, |answer| match answer {
+        Answer::First => open_web_page(POWERPOINT_URL),
+        Answer::Second => open_web_page(LIBREOFFICE_URL),
+        Answer::Third => {}
+    });
 }
 
 /// The user chose `engine` in Settings → Deck, but it isn't installed:
@@ -243,22 +233,25 @@ pub(crate) fn offer_install(engine: import_pptx::Engine) {
         import_pptx::Engine::PowerPoint => ("PowerPoint", POWERPOINT_URL),
         import_pptx::Engine::LibreOffice => ("LibreOffice", LIBREOFFICE_URL),
     };
-    let get = format!("Get {name}");
-    let answer = rfd::MessageDialog::new()
-        .set_level(rfd::MessageLevel::Warning)
-        .set_title(format!("{name} isn't installed"))
-        .set_description(format!(
+    let message = Message::new(
+        Level::Warning,
+        format!("{name} isn't installed"),
+        format!(
             "{name} isn't installed on this computer, so it can't draw PowerPoint slides. \
              Install it, then choose it here again."
-        ))
-        .set_buttons(rfd::MessageButtons::OkCancelCustom(
-            get.clone(),
-            "Cancel".into(),
-        ))
-        .show();
-    if matches!(answer, rfd::MessageDialogResult::Custom(choice) if choice == get)
-        && let Err(error) = open_link(url)
-    {
+        ),
+    )
+    .with_buttons(two(&format!("Get {name}"), "Cancel"));
+    messages::ask(message, move |answer| {
+        if answer == Answer::First {
+            open_web_page(url);
+        }
+    });
+}
+
+/// Opens a page to get PowerPoint or LibreOffice, or says why it couldn't.
+fn open_web_page(url: &str) {
+    if let Err(error) = open_link(url) {
         show_error("Couldn't open the web page", &format!("{url}\n\n{error}"));
     }
 }

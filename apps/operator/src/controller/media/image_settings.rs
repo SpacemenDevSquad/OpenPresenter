@@ -1,7 +1,7 @@
 //! Settings → Media: the pictures' folder (ADR-0009).
 
 use crate::controller::Controller;
-use crate::controller::media::folders::{ask_to_purge, folder_size, format_size, open_folder};
+use crate::controller::media::folders::{folder_size, format_size, open_folder};
 use crate::ui;
 use slint::ComponentHandle;
 
@@ -27,13 +27,16 @@ impl Controller {
     /// and that the operator doesn't have open. Slides of saved playlists
     /// that used one show without it.
     pub fn purge_images(&mut self) {
-        if !ask_to_purge(
+        self.ask_to_purge(
             "Purge unused images?",
             "Images that no library deck and not the open playlist use are deleted. Saved \
              playlists that use one show without it.",
-        ) {
-            return;
-        }
+            Self::purge_images_now,
+        );
+    }
+
+    /// Purges, once the user agreed.
+    fn purge_images_now(&mut self) {
         let Some(database) = self.database() else {
             return;
         };

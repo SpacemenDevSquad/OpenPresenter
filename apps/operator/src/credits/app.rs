@@ -11,12 +11,6 @@ pub const THE_APP: &[Credit] = &[
         "https://github.com/kotauskas/interprocess",
     ),
     credit(
-        "rfd",
-        "Open and save dialogs",
-        "MIT",
-        "https://github.com/PolyMeilex/rfd",
-    ),
-    credit(
         "ashpd",
         "Open and save dialogs on Linux",
         "MIT",

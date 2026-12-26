@@ -30,6 +30,10 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Idle: near-zero CPU in Activity Monitor / Task Manager | | | |
 | Quit closes the output windows too | | | |
 | Unsaved playlist asks before quitting | | | |
+| Messages show the logo; warnings and errors a yellow triangle with the logo at its corner | | | |
+| *(Windows, Linux)* Messages follow the UI theme (Violet, Dark, Orange); Return picks the right-hand button, Esc the left-hand one | – | | |
+| *(Linux)* The missing-library question at startup shows in its own window | – | – | |
+| Open, Save and Choose Folder dialogs open, filter by type and return the chosen file (Linux: on GNOME and KDE) | | | |
 | Reopens the last playlist at the next start | | | |
 | *(macOS)* The window's three buttons are centered in the top bar from the start, and after resizing, renaming the playlist and leaving full screen |
 | *(macOS)* In full screen the top bar's tabs are all the way left; leaving it (green button, Window menu or Esc) puts them beside the three buttons again | | – | – |

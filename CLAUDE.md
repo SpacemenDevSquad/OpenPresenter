@@ -57,6 +57,7 @@ This repository stands alone. Its checks, tests and CI test only OpenPresenter: 
 | `crates/logs`, `updates` | Log and crash files; signed updates |
 | `crates/macros` | Macros without a window: the canvas's blocks, running them, and timers |
 | `crates/https` | The one HTTPS client, for updates, Bible translations and the Web Remote |
+| `crates/dialogs` | Messages, and the system's open and save dialogs |
 
 - The two programs talk **only** through `crates/protocol`. The output must keep running if the operator crashes.
 - The database is storage, not a channel. Each table has one writer: the output engine writes `displays`, the operator the rest.

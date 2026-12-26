@@ -2,6 +2,7 @@
 //! them: their size, opening them, and asking before a purge.
 
 use crate::controller::Controller;
+use crate::messages::{Answer, Level, Message, two};
 use model::{MediaState, StoredMedia};
 
 impl Controller {
@@ -80,18 +81,22 @@ pub(crate) fn open_folder(folder: Result<std::path::PathBuf, database::DbError>,
     }
 }
 
-/// Asks before a purge; true when the user chose Purge.
-pub(crate) fn ask_to_purge(title: &str, description: &str) -> bool {
-    let answer = rfd::MessageDialog::new()
-        .set_level(rfd::MessageLevel::Warning)
-        .set_title(title)
-        .set_description(description)
-        .set_buttons(rfd::MessageButtons::OkCancelCustom(
-            "Purge".into(),
-            "Cancel".into(),
-        ))
-        .show();
-    matches!(answer, rfd::MessageDialogResult::Custom(choice) if choice == "Purge")
+impl Controller {
+    /// Asks before a purge, and purges only if the user chose Purge.
+    pub(crate) fn ask_to_purge(
+        &mut self,
+        title: &str,
+        description: &str,
+        purge: impl FnOnce(&mut Controller) + 'static,
+    ) {
+        let message =
+            Message::new(Level::Warning, title, description).with_buttons(two("Purge", "Cancel"));
+        self.ask(message, |controller, answer| {
+            if answer == Answer::First {
+                purge(controller);
+            }
+        });
+    }
 }
 
 #[cfg(test)]

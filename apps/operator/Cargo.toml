@@ -33,7 +33,6 @@ postcard.workspace = true
 # `unstable-fontique-012`: the bundled fonts for the font picker, from the
 # shared fonts folder instead of a second copy (ADR-0002).
 slint = { workspace = true, features = ["unstable-winit-030", "unstable-fontique-012"] }
-rfd.workspace = true
 dialogs.workspace = true
 global-hotkey.workspace = true
 chrono.workspace = true
