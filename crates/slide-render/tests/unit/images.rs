@@ -244,7 +244,7 @@ fn a_picture_given_decoded_is_drawn_until_let_go() {
     assert!(renderer.give_picture(red.id.clone(), 2, 2, solid(2, 2, [0, 0, 255, 255])));
     let image = renderer.render(&slide, SIZE, WIDTH, HEIGHT).expect("draws");
     assert_eq!(pixel(&image, 10, 135), [0, 0, 255, 255], "no source needed");
-    renderer.keep_given_pictures(&[red.id.clone()], &[]);
+    renderer.keep_given_pictures(std::slice::from_ref(&red.id), &[]);
     let image = renderer.render(&slide, SIZE, WIDTH, HEIGHT).expect("draws");
     assert_eq!(pixel(&image, 10, 135), [0, 0, 255, 255], "kept");
     renderer.keep_given_pictures(&[], &[]);
