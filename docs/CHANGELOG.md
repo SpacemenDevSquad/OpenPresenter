@@ -106,6 +106,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 - **The app icon on macOS:** its screen filled most of the square. It is now the logo's size again, and centered.
 - **macOS 10.15 Catalina:** OpenPresenter wouldn't open, because its file dialogs needed macOS 11.
+- **A second Apple logo in Catalina's menu bar** at launch, until another app was clicked.
 - **Restoring a bad backup:** a damaged one, or one from an earlier build, is now refused with a message before OpenPresenter quits, and the library stays as it was. One from an earlier build used to be restored and then set aside, leaving an empty library.
 - **Stuck on "Starting output…" with high CPU** when an older output engine was still running: the window tried to reconnect without pause and filled the log.
 - **Settings' sidebar** scrolls when the window is too low for it.
