@@ -1,6 +1,6 @@
 # Dialogs
 
-The system's own dialogs: a message with buttons, and choosing files or a folder to open or save. Each call waits for the answer.
+The system's own dialogs: a message with buttons, and choosing files or a folder to open or save. Each call waits for the answer. Linux has no system message box, so there the app draws its own.
 
 | File | What it does |
 |---|---|
@@ -10,6 +10,7 @@ The system's own dialogs: a message with buttons, and choosing files or a folder
 | [`src/macos/mod.rs`](src/macos/mod.rs) | macOS: only what 10.15 has, and turning paths into URLs and back. |
 | [`src/macos/alert.rs`](src/macos/alert.rs) | macOS: a message as an AppKit alert, with the app's icon or the caution triangle. |
 | [`src/macos/panels.rs`](src/macos/panels.rs) | macOS: the open and save panels. |
+| [`src/linux.rs`](src/linux.rs) | Linux: the desktop's open and save dialogs, through its file chooser portal. |
 | [`src/win32/mod.rs`](src/win32/mod.rs) | Windows: starting COM, and the path of a picked file. |
 | [`src/win32/files.rs`](src/win32/files.rs) | Windows: the open and save dialogs. |
 | [`src/win32/look.rs`](src/win32/look.rs) | Windows: the colors and font of messages, given by the app to match its theme. |

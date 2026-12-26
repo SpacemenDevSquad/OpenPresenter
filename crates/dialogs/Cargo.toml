@@ -20,5 +20,10 @@ tracing.workspace = true
 windows.workspace = true
 windows-numerics.workspace = true
 
+[target.'cfg(target_os = "linux")'.dependencies]
+tracing.workspace = true
+ashpd.workspace = true
+pollster.workspace = true
+
 [lints]
 workspace = true

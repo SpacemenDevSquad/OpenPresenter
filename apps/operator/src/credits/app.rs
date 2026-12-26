@@ -17,6 +17,12 @@ pub const THE_APP: &[Credit] = &[
         "https://github.com/PolyMeilex/rfd",
     ),
     credit(
+        "ashpd",
+        "Open and save dialogs on Linux",
+        "MIT",
+        "https://github.com/bilelmoussaoui/ashpd",
+    ),
+    credit(
         "global-hotkey",
         "Hotkeys",
         MIT_APACHE,

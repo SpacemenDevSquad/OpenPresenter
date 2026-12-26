@@ -27,8 +27,7 @@ pub enum Buttons {
 
 impl Buttons {
     /// The words on the buttons, first to last.
-    #[cfg_attr(target_os = "linux", allow(dead_code))]
-    pub(crate) fn labels(&self) -> Vec<&str> {
+    pub fn labels(&self) -> Vec<&str> {
         match self {
             Buttons::Ok => vec!["OK"],
             Buttons::Two(first, second) => vec![first, second],
@@ -51,9 +50,9 @@ pub enum Answer {
 impl Answer {
     /// The answer for the button at `index` of `count` buttons. Anything
     /// else (the dialog was closed, or the system answered oddly) is the
-    /// last button, which is the safe one.
-    #[cfg_attr(target_os = "linux", allow(dead_code))]
-    pub(crate) fn of_button(index: usize, count: usize) -> Answer {
+    /// last button, which is the safe one. For an app that draws its own
+    /// message, as on Linux.
+    pub fn of_button(index: usize, count: usize) -> Answer {
         let chosen = if index < count {
             index
         } else {

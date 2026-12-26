@@ -16,12 +16,18 @@
 //! app's icon on it. Windows' own message box can't show either; it is
 //! only used if our window can't be made.
 //!
+//! On Linux the open and save dialogs are the desktop's, through its file
+//! chooser portal. There are no messages here: Linux has no system message
+//! box to ask for, so the app draws its own.
+//!
 //! Limits: no dialog is attached to a window as a sheet, and a dialog can't
 //! hold anything but its text and buttons.
 
 mod files;
 mod message;
 
+#[cfg(target_os = "linux")]
+mod linux;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "windows")]

@@ -44,6 +44,7 @@ tiny-skia = { version = "0.12", default-features = false, features = ["std", "si
 
 # Output windows and GPU (apps/output only). winit stays on 0.30 until 0.31
 # leaves beta. Wayland window decorations are off: output windows are fullscreen.
+# pollster also waits for the dialogs crate's Linux file chooser.
 winit = { version = "0.30", default-features = false, features = ["rwh_06", "x11", "wayland", "wayland-dlopen"] }
 wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "dx12", "metal", "gles", "vulkan", "wgsl"] }
 pollster = "1"
@@ -69,6 +70,11 @@ windows-numerics = "0.3"
 
 # Serialization for the protocol, files and the database.
 serde = { version = "1", features = ["derive"] }
+
+# The dialogs crate's open and save dialogs on Linux, through the desktop's
+# file chooser portal. 0.13, whose zbus (5) and async-io runtime Slint
+# already brings for screen readers, so only ashpd itself is new.
+ashpd = { version = "0.13", default-features = false, features = ["async-io", "file_chooser"] }
 
 # Protocol and local socket (ADR-0001)
 interprocess = "2"
