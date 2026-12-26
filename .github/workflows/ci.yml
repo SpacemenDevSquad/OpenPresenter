@@ -131,6 +131,16 @@ jobs:
           echo "PKG_CONFIG_PATH=/Library/Frameworks/GStreamer.framework/Versions/1.0/lib/pkgconfig" >> "$GITHUB_ENV"
           echo "PKG_CONFIG_ALLOW_CROSS=1" >> "$GITHUB_ENV"
       - run: cargo build --workspace --locked --target x86_64-apple-darwin
+      # Intel Macs run 10.15, which a framework from macOS 11 stops from
+      # opening at all (#31).
+      - name: Links nothing newer than macOS 10.15
+        run: |
+          for program in openpresenter openpresenter-output; do
+            if otool -L "target/x86_64-apple-darwin/debug/$program" | grep UniformTypeIdentifiers; then
+              echo "::error::$program links a framework from macOS 11"
+              exit 1
+            fi
+          done
 
   docs:
     name: Docs
