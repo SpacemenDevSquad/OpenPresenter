@@ -15,7 +15,7 @@ Draws a slide as an image. Each slide is drawn once, and the image is then shown
 | [`src/carried_fonts/carry.rs`](src/carried_fonts/carry.rs) | The font files to put inside a saved file, and the families left out. |
 | [`src/carried_fonts/permission.rs`](src/carried_fonts/permission.rs) | Whether a font's maker allows sharing it (OS/2 `fsType`). |
 | [`src/carried_fonts/system.rs`](src/carried_fonts/system.rs) | Whether a font came with the operating system, whose license keeps it there. |
-| [`src/images.rs`](src/images.rs) | Decodes the pictures on slides, keeps the last ones, and draws them. |
+| [`src/images.rs`](src/images.rs) | Decodes the pictures on slides, keeps the last ones, and draws them; takes pictures a browser decoded itself (the web remote). |
 | [`src/text/layout.rs`](src/text/layout.rs) | Lays text out in its box: font, lines, alignment and spacing. |
 | [`src/text/autosize.rs`](src/text/autosize.rs) | Finds the largest size at which text fits its box. |
 | [`src/text/drawing.rs`](src/text/drawing.rs) | Draws the laid-out text, and stretches justified lines. |

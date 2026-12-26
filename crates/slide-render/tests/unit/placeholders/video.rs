@@ -1,6 +1,7 @@
 use crate::images::ImageSource;
 use crate::renderer::SlideRenderer;
 use crate::test_support::{HEIGHT, SIZE, WIDTH, pixel, render_slide, video_slide, webp_picture};
+use model::Element;
 
 #[test]
 fn a_video_is_a_placeholder_where_it_cant_play() {
@@ -42,4 +43,21 @@ fn a_video_with_a_poster_shows_it() {
     let middle = pixel(&image, WIDTH / 4, HEIGHT / 2);
     assert!(middle[0] > 150 && middle[1] > 150, "{middle:?}");
     assert_eq!(pixel(&image, WIDTH * 3 / 4, HEIGHT / 2), [255, 0, 0, 255]);
+}
+
+#[test]
+fn a_poster_given_decoded_shows_without_a_source() {
+    let slide = video_slide();
+    let Some(Element::Video(video)) = slide
+        .elements
+        .iter()
+        .find(|e| matches!(e, Element::Video(_)))
+    else {
+        panic!("the slide has a video");
+    };
+    let mut renderer = SlideRenderer::new();
+    let green = [0, 255, 0, 255].repeat(4);
+    assert!(renderer.give_poster(video.media.clone(), 2, 2, green));
+    let image = renderer.render(&slide, SIZE, WIDTH, HEIGHT).expect("draws");
+    assert_eq!(pixel(&image, WIDTH / 2 - 20, HEIGHT - 20), [0, 255, 0, 255]);
 }

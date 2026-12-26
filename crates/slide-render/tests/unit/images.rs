@@ -230,3 +230,46 @@ fn a_picture_that_arrives_later_is_drawn_once_missing_ones_are_forgotten() {
     renderer.forget_missing_pictures();
     assert!(draw(&mut renderer) > 0);
 }
+
+/// `width` x `height` straight RGBA pixels all of `color`.
+fn solid(width: u32, height: u32, color: [u8; 4]) -> Vec<u8> {
+    color.repeat((width * height) as usize)
+}
+
+#[test]
+fn a_picture_given_decoded_is_drawn_until_let_go() {
+    let red = webp_picture(4, 4, [255, 0, 0, 255]);
+    let slide = left_half(&red, |_| {});
+    let mut renderer = SlideRenderer::new();
+    assert!(renderer.give_picture(red.id.clone(), 2, 2, solid(2, 2, [0, 0, 255, 255])));
+    let image = renderer.render(&slide, SIZE, WIDTH, HEIGHT).expect("draws");
+    assert_eq!(pixel(&image, 10, 135), [0, 0, 255, 255], "no source needed");
+    renderer.keep_given_pictures(&[red.id.clone()], &[]);
+    let image = renderer.render(&slide, SIZE, WIDTH, HEIGHT).expect("draws");
+    assert_eq!(pixel(&image, 10, 135), [0, 0, 255, 255], "kept");
+    renderer.keep_given_pictures(&[], &[]);
+    let image = renderer.render(&slide, SIZE, WIDTH, HEIGHT).expect("draws");
+    assert_eq!(lit(&image).count(), 0, "let go, and the source has none");
+}
+
+#[test]
+fn a_picture_given_decoded_is_drawn_instead_of_the_sources() {
+    let red = webp_picture(4, 4, [255, 0, 0, 255]);
+    let slide = left_half(&red, |_| {});
+    let mut renderer = SlideRenderer::new();
+    let pictures = [red.clone()];
+    renderer.set_image_source(Box::new(move |id: &model::ImageId| {
+        pictures.iter().find(|picture| picture.id == *id).cloned()
+    }));
+    renderer.give_picture(red.id.clone(), 2, 2, solid(2, 2, [0, 255, 0, 255]));
+    let image = renderer.render(&slide, SIZE, WIDTH, HEIGHT).expect("draws");
+    assert_eq!(pixel(&image, 10, 135), [0, 255, 0, 255]);
+}
+
+#[test]
+fn pixels_that_do_not_make_the_size_are_refused() {
+    let mut renderer = SlideRenderer::new();
+    let id = model::ImageId::of(b"picture");
+    assert!(!renderer.give_picture(id.clone(), 4, 4, solid(2, 2, [255, 255, 255, 255])));
+    assert!(!renderer.give_picture(id, 0, 4, Vec::new()));
+}

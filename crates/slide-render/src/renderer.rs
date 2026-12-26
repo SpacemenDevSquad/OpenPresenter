@@ -10,7 +10,7 @@ use crate::shapes::line::draw_line;
 use crate::shapes::outline::{Form, draw_outline};
 use crate::{fonts, images};
 use cosmic_text::{FontSystem, fontdb};
-use model::{Element, Outline, Slide, SlideSize};
+use model::{Element, ImageId, MediaId, Outline, Slide, SlideSize};
 
 /// Errors from drawing a slide.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -122,6 +122,27 @@ impl SlideRenderer {
     pub fn add_font(&mut self, bytes: Vec<u8>) {
         // `db_mut` also forgets cosmic-text's cached font matches.
         self.font_system.db_mut().load_font_data(bytes);
+    }
+
+    /// Adds picture `id` already decoded: `width` x `height` RGBA pixels,
+    /// not premultiplied. For a browser (the web remote), which decodes
+    /// far faster than this crate can in WebAssembly and can shrink the
+    /// picture to the size it is drawn. It is drawn instead of the image
+    /// source's until let go with [`SlideRenderer::keep_given_pictures`].
+    /// False if the pixels don't make that size.
+    pub fn give_picture(&mut self, id: ImageId, width: u32, height: u32, rgba: Vec<u8>) -> bool {
+        self.images.give_picture(id, width, height, rgba)
+    }
+
+    /// Adds video `media`'s poster already decoded, as for
+    /// [`SlideRenderer::give_picture`].
+    pub fn give_poster(&mut self, media: MediaId, width: u32, height: u32, rgba: Vec<u8>) -> bool {
+        self.images.give_poster(media, width, height, rgba)
+    }
+
+    /// Lets go of every picture and poster given decoded but these.
+    pub fn keep_given_pictures(&mut self, pictures: &[ImageId], posters: &[MediaId]) {
+        self.images.keep_given(pictures, posters);
     }
 
     /// Whether sounds on slides show as an icon (ADR-0012): on in the
