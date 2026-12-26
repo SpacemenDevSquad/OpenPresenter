@@ -21,7 +21,7 @@ impl Controller {
             return;
         };
         let extension = presentation_file::MACRO_EXTENSION;
-        let Some(mut path) = rfd::FileDialog::new()
+        let Some(mut path) = dialogs::FileDialog::new()
             .set_title("Export macro")
             .add_filter("OpenPresenter macro", &[extension])
             .set_file_name(format!(
@@ -43,7 +43,7 @@ impl Controller {
 
     /// File → Import Macro…: adds `.opm` files to the macro list.
     pub fn file_import_macro(&mut self) {
-        let Some(paths) = rfd::FileDialog::new()
+        let Some(paths) = dialogs::FileDialog::new()
             .set_title("Import macros")
             .add_filter("OpenPresenter macro", &[presentation_file::MACRO_EXTENSION])
             .pick_files()

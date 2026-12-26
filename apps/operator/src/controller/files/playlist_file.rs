@@ -51,7 +51,7 @@ impl Controller {
         if !self.confirm_discard() {
             return;
         }
-        let Some(path) = rfd::FileDialog::new()
+        let Some(path) = dialogs::FileDialog::new()
             .set_title("Open presentation")
             .add_filter(
                 "OpenPresenter presentation",
@@ -109,7 +109,7 @@ impl Controller {
                 let name = self.import_name.as_deref().unwrap_or("Presentation");
                 format!("{name}.{}", presentation_file::EXTENSION)
             });
-        let Some(mut path) = rfd::FileDialog::new()
+        let Some(mut path) = dialogs::FileDialog::new()
             .set_title("Save presentation")
             .add_filter(
                 "OpenPresenter presentation",

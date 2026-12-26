@@ -97,7 +97,7 @@ impl Controller {
     /// Settings → Library → Backups → Choose Folder…. Backups already made
     /// stay where they are.
     pub fn choose_backup_folder(&mut self) {
-        let mut dialog = rfd::FileDialog::new().set_title("Choose the backups' folder");
+        let mut dialog = dialogs::FileDialog::new().set_title("Choose the backups' folder");
         if let Ok((folder, _)) = self.backup_folder()
             && let Some(folder) = folder.ancestors().find(|folder| folder.is_dir())
         {

@@ -19,7 +19,7 @@ const LIBREOFFICE_URL: &str = "https://www.libreoffice.org/download/download-lib
 impl Controller {
     /// File → Import to Library → PowerPoint….
     pub fn file_import_powerpoint(&mut self) {
-        let Some(paths) = rfd::FileDialog::new()
+        let Some(paths) = dialogs::FileDialog::new()
             .set_title("Import PowerPoint files to the library")
             .add_filter("PowerPoint", import_pptx::EXTENSIONS)
             .pick_files()

@@ -32,7 +32,7 @@ impl Controller {
             Ok(place) => place,
             Err(error) => return show_error("Couldn't move the library", &error.to_string()),
         };
-        let Some(picked) = rfd::FileDialog::new()
+        let Some(picked) = dialogs::FileDialog::new()
             .set_title("Choose the library's folder")
             .set_directory(place.folder())
             .pick_folder()

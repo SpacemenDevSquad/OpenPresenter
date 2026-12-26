@@ -10,7 +10,7 @@ impl Controller {
     /// of the slide (ADR-0009).
     /// Add Element → Video: chooses a video to add to the slide (ADR-0011).
     pub(crate) fn editor_add_video(&mut self) {
-        let Some(path) = rfd::FileDialog::new()
+        let Some(path) = dialogs::FileDialog::new()
             .set_title("Add a video")
             .add_filter("Videos", media::VIDEO_EXTENSIONS)
             .pick_file()
@@ -37,7 +37,7 @@ impl Controller {
 
     /// Add Element → Audio: chooses a sound to add to the slide (ADR-0012).
     pub(crate) fn editor_add_sound(&mut self) {
-        let Some(path) = rfd::FileDialog::new()
+        let Some(path) = dialogs::FileDialog::new()
             .set_title("Add a sound")
             .add_filter("Sounds", media::AUDIO_EXTENSIONS)
             .pick_file()
@@ -153,7 +153,7 @@ impl Controller {
     }
 
     pub(crate) fn editor_add_image(&mut self) {
-        let Some(path) = rfd::FileDialog::new()
+        let Some(path) = dialogs::FileDialog::new()
             .set_title("Add a picture")
             .add_filter("Pictures", media::EXTENSIONS)
             .pick_file()

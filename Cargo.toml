@@ -36,6 +36,7 @@ scripture = { path = "crates/scripture" }
 https = { path = "crates/https" }
 macros = { path = "crates/macros" }
 network = { path = "crates/network" }
+dialogs = { path = "crates/dialogs" }
 
 # Text layout and drawing (slide-render). No fontconfig: we only use our
 # bundled font, so there is no system font scan at startup. See ADR-0002.

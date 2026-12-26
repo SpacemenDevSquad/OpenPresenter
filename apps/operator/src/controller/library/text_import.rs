@@ -26,7 +26,7 @@ impl Controller {
     /// SongSelect download, say) get sections, song details and a Title
     /// slide (ADR-0007).
     pub fn file_import_text(&mut self) {
-        let Some(paths) = rfd::FileDialog::new()
+        let Some(paths) = dialogs::FileDialog::new()
             .set_title("Import text files to the library")
             .add_filter("Text", &["txt"])
             .pick_files()

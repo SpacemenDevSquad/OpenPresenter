@@ -34,6 +34,7 @@ postcard.workspace = true
 # shared fonts folder instead of a second copy (ADR-0002).
 slint = { workspace = true, features = ["unstable-winit-030", "unstable-fontique-012"] }
 rfd.workspace = true
+dialogs.workspace = true
 global-hotkey.workspace = true
 chrono.workspace = true
 jiff.workspace = true

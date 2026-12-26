@@ -40,7 +40,7 @@ impl Controller {
         if !self.confirm_discard() {
             return;
         }
-        let Some(path) = rfd::FileDialog::new()
+        let Some(path) = dialogs::FileDialog::new()
             .set_title("Import a playlist bundle")
             .add_filter(
                 "OpenPresenter bundle",
@@ -115,7 +115,7 @@ impl Controller {
             .map(|name| name.to_string_lossy().into_owned())
             .or_else(|| self.import_name.clone())
             .unwrap_or_else(|| "Playlist".into());
-        let Some(mut path) = rfd::FileDialog::new()
+        let Some(mut path) = dialogs::FileDialog::new()
             .set_title("Export playlist bundle")
             .add_filter(
                 "OpenPresenter bundle",

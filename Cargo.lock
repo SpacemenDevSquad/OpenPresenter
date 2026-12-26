@@ -4441,6 +4441,7 @@ dependencies = [
  "anyhow",
  "chrono",
  "database",
+ "dialogs",
  "global-hotkey",
  "i-slint-backend-testing",
  "import-pptx",

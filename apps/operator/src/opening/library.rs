@@ -100,7 +100,7 @@ fn choose_another(place: &Place) {
     );
     let folder = match choice.as_deref() {
         Some(CHOOSE_FOLDER) => {
-            let Some(picked) = rfd::FileDialog::new()
+            let Some(picked) = dialogs::FileDialog::new()
                 .set_title("Choose the library's folder")
                 .pick_folder()
             else {

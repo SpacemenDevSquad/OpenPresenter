@@ -23,7 +23,7 @@ const MAX_LISTED_PROBLEMS: usize = 12;
 impl Controller {
     /// File → Import to Library → ProPresenter Library Folder….
     pub fn file_import_propresenter_folder(&mut self) {
-        let Some(folder) = rfd::FileDialog::new()
+        let Some(folder) = dialogs::FileDialog::new()
             .set_title("Import a ProPresenter library folder")
             .pick_folder()
         else {
@@ -34,7 +34,7 @@ impl Controller {
 
     /// File → Import to Library → ProPresenter Songs….
     pub fn file_import_propresenter_songs(&mut self) {
-        let Some(paths) = rfd::FileDialog::new()
+        let Some(paths) = dialogs::FileDialog::new()
             .set_title("Import ProPresenter songs")
             .add_filter("ProPresenter song", &["pro"])
             .pick_files()
@@ -111,7 +111,7 @@ impl Controller {
         if !self.confirm_discard() {
             return;
         }
-        let Some(path) = rfd::FileDialog::new()
+        let Some(path) = dialogs::FileDialog::new()
             .set_title("Import a ProPresenter playlist")
             .add_filter("ProPresenter playlist", &["proplaylist"])
             .pick_file()
