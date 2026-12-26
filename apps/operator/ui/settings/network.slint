@@ -22,6 +22,9 @@ export global NetworkSettings {
     in property <bool> locked;
     in-out property <string> port;
     in property <string> status;
+    // The address browsers open ("" when it isn't known), shown after
+    // `status` so it can be selected and copied.
+    in property <string> address;
     // While listening: a reminder about the firewall, with the port.
     in property <string> firewall;
     callback set-listening(bool);
@@ -37,6 +40,10 @@ export global NetworkSettings {
     in-out property <bool> host-web;
     in property <bool> web-busy;
     in property <string> web-status;
+    // While the Web Remote is hosted at an address: that address as a QR
+    // code, one pixel a module.
+    in property <bool> show-web-qr;
+    in property <image> web-qr;
     in-out property <bool> check-web-on-launch;
     in-out property <bool> web-pre-releases;
     callback set-host-web(bool);
@@ -100,9 +107,21 @@ export component NetworkOptions inherits VerticalLayout {
             }
         }
     }
-    if NetworkSettings.status != "": Text {
-        text: NetworkSettings.status;
-        color: Theme.muted-text;
+    if NetworkSettings.status != "": HorizontalLayout {
+        spacing: 4px;
+        alignment: start;
+        Text {
+            text: NetworkSettings.status;
+            color: Theme.muted-text;
+        }
+        // Selectable, to copy into a message or a browser.
+        if NetworkSettings.address != "": TextInput {
+            text: NetworkSettings.address;
+            read-only: true;
+            single-line: true;
+            color: Theme.muted-text;
+            selection-background-color: Theme.hover;
+        }
     }
     if NetworkSettings.firewall != "": Text {
         text: NetworkSettings.firewall;

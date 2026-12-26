@@ -6,59 +6,85 @@ import { CheckBox } from "../controls/check_box.slint";
 import { Theme } from "../theme/theme.slint";
 import { NetworkSettings } from "network.slint";
 
-// Under Networking, in the same section.
-export component WebRemoteOptions inherits VerticalLayout {
-    padding: 22px;
-    padding-top: 4px;
-    spacing: 10px;
-    alignment: start;
-    Text {
-        text: "Web Remote";
-        font-weight: 600;
-        color: Theme.text;
-    }
-    if NetworkSettings.web-browsers != "": Text {
-        text: NetworkSettings.web-browsers;
-        color: Theme.muted-text;
-    }
-    CheckBox {
-        text: "Host Web Remote";
-        enabled: NetworkSettings.web-version != "";
-        checked <=> NetworkSettings.host-web;
-        toggled => { NetworkSettings.set-host-web(self.checked); }
-    }
-    CheckBox {
-        text: "Check for updates on launch";
-        enabled: NetworkSettings.web-version != "";
-        checked <=> NetworkSettings.check-web-on-launch;
-        toggled => { NetworkSettings.set-check-web-on-launch(self.checked); }
-    }
-    CheckBox {
-        text: "Include pre-releases";
-        checked <=> NetworkSettings.web-pre-releases;
-        toggled => { NetworkSettings.set-web-pre-releases(self.checked); }
-    }
-    if NetworkSettings.web-version != "": Text {
-        text: "Version " + NetworkSettings.web-version + " · " + NetworkSettings.web-size;
-        color: Theme.text;
-    }
-    HorizontalLayout {
+// Under Networking, in the same section, with the address as a QR code
+// beside it while the Web Remote is hosted.
+export component WebRemoteOptions inherits Rectangle {
+    min-height: options.preferred-height + 4px + 22px;
+    preferred-height: self.min-height;
+    options := VerticalLayout {
+        x: 22px;
+        y: 4px;
+        width: self.preferred-width;
+        height: self.preferred-height;
         spacing: 10px;
         alignment: start;
-        ThemeButton {
-            text: NetworkSettings.web-version == "" ? "Download" : "Check for Updates";
-            enabled: !NetworkSettings.web-busy;
-            clicked => { NetworkSettings.fetch-web(); }
+        Text {
+            text: "Web Remote";
+            font-weight: 600;
+            color: Theme.text;
         }
-        if NetworkSettings.web-version != "": ThemeButton {
-            text: "Delete…";
-            danger: true;
-            enabled: !NetworkSettings.web-busy;
-            clicked => { NetworkSettings.delete-web(); }
+        if NetworkSettings.web-browsers != "": Text {
+            text: NetworkSettings.web-browsers;
+            color: Theme.muted-text;
+        }
+        CheckBox {
+            text: "Host Web Remote";
+            enabled: NetworkSettings.web-version != "";
+            checked <=> NetworkSettings.host-web;
+            toggled => { NetworkSettings.set-host-web(self.checked); }
+        }
+        CheckBox {
+            text: "Check for updates on launch";
+            enabled: NetworkSettings.web-version != "";
+            checked <=> NetworkSettings.check-web-on-launch;
+            toggled => { NetworkSettings.set-check-web-on-launch(self.checked); }
+        }
+        CheckBox {
+            text: "Include pre-releases";
+            checked <=> NetworkSettings.web-pre-releases;
+            toggled => { NetworkSettings.set-web-pre-releases(self.checked); }
+        }
+        if NetworkSettings.web-version != "": Text {
+            text: "Version " + NetworkSettings.web-version + " · " + NetworkSettings.web-size;
+            color: Theme.text;
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            alignment: start;
+            ThemeButton {
+                text: NetworkSettings.web-version == "" ? "Download" : "Check for Updates";
+                enabled: !NetworkSettings.web-busy;
+                clicked => { NetworkSettings.fetch-web(); }
+            }
+            if NetworkSettings.web-version != "": ThemeButton {
+                text: "Delete…";
+                danger: true;
+                enabled: !NetworkSettings.web-busy;
+                clicked => { NetworkSettings.delete-web(); }
+            }
+        }
+        if NetworkSettings.web-status != "": Text {
+            text: NetworkSettings.web-status;
+            color: Theme.muted-text;
         }
     }
-    if NetworkSettings.web-status != "": Text {
-        text: NetworkSettings.web-status;
-        color: Theme.muted-text;
+    // As tall as the options beside it: black on white, which every
+    // phone's camera reads. Placed beside them rather than laid out, so the
+    // options' size never depends on the code's.
+    if NetworkSettings.show-web-qr: Rectangle {
+        x: options.x + options.width + 22px;
+        y: options.y;
+        width: options.height;
+        height: options.height;
+        border-radius: 8px;
+        background: #FFFFFF;
+        Image {
+            x: 4px;
+            y: 4px;
+            width: parent.width - 8px;
+            height: parent.height - 8px;
+            source: NetworkSettings.web-qr;
+            image-rendering: pixelated;
+        }
     }
 }

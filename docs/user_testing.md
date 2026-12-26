@@ -317,6 +317,8 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Host Web Remote is grayed out until Download is clicked; Download shows the version and size, then Check for Updates says "Up to date." | | | |
 | With Host Web Remote off, a device at the address is refused; on, it gets the remote, and its corner says Connected | | | |
 | Offline, Download says it couldn't contact GitHub | | | |
+| With networking and Host Web Remote on, a QR code as tall as the Web Remote options sits beside them; a phone's camera opens the remote from it. It goes when either is turned off | | | |
+| The address after "Listening at" can be selected with the mouse and copied | | | |
 | Download: the top bar's downloads bar fills, and hovering says it is the Web Remote; with a Bible translation downloading too, hovering lists both | | | |
 | Delete… is red | | | |
 | With many displays or paired devices, their boxes stay the same size and scroll | | | |

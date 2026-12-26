@@ -38,6 +38,7 @@ global-hotkey.workspace = true
 chrono.workspace = true
 jiff.workspace = true
 sys-locale.workspace = true
+qrcode.workspace = true
 anyhow.workspace = true
 tracing.workspace = true
 logs.workspace = true

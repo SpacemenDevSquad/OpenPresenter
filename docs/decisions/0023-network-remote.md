@@ -62,6 +62,7 @@ From then on every message is sealed binary JSON. The keys are new for each conn
 **Settings → Connections** is one page to scroll through: Displays, Networking and Remote Controller, with a sidebar link to each.
 
 - **Networking** has the switch and the port: 8543 until another from 1024 to 65535 is typed. While listening it reminds that the firewall must allow the port. The port can't change while listening. The switch is remembered: left on, the next launch starts the server again, on a thread of its own after the window is up. A port in use turns the switch off and says so.
+- **Web Remote**, under Networking, shows the address as a QR code beside its options while it is hosted (black on white, which every phone's camera reads), and the address after "Listening at" can be selected and copied.
 - **Remote Controller** has "Allow Controller", "Allow new devices", "Require password for new devices" (grayed out while new devices aren't allowed) and the password, shown as typed only while required. The devices box lists devices pairing now first, with a green "PAIRING: XXX-XXX" and a trash icon that stops the pairing, then the paired ones, "Connected" (in the theme's accent color, blue by default) or "Disconnected" (red), with a trash icon to remove. Names change as the devices change them.
 - Everything on this page starts off, except Check for updates on launch.
 

@@ -229,6 +229,7 @@ impl Controller {
             installed && self.setting_on_by_default(CHECK_ON_LAUNCH_SETTING),
         );
         settings.set_web_pre_releases(self.setting_on(PRE_RELEASES_SETTING));
+        self.show_web_qr();
     }
 
     fn show_web_remote_status(&self, status: &str) {

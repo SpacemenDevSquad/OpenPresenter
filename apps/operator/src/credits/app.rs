@@ -23,6 +23,12 @@ pub const THE_APP: &[Credit] = &[
         "https://github.com/tauri-apps/global-hotkey",
     ),
     credit(
+        "qrcode",
+        "The Web Remote's QR code",
+        MIT_APACHE,
+        "https://github.com/kennytm/qrcode-rust",
+    ),
+    credit(
         "ureq",
         "Checking for updates, downloading Bibles and the web remote",
         MIT_APACHE,

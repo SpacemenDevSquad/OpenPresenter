@@ -6,6 +6,7 @@
 pub(crate) mod controls;
 pub(crate) mod listening;
 pub(crate) mod playlist;
+pub(crate) mod qr;
 pub(crate) mod remote;
 pub(crate) mod web_remote;
 

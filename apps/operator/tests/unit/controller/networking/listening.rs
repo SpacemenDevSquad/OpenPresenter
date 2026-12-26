@@ -1,5 +1,5 @@
 use super::*;
-use std::net::{IpAddr, Ipv4Addr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 #[test]
 fn ports_are_numbers_an_app_may_listen_on() {
@@ -14,8 +14,9 @@ fn ports_are_numbers_an_app_may_listen_on() {
 #[test]
 fn people_are_told_the_address_to_open_on_their_remote() {
     let address = IpAddr::V4(Ipv4Addr::new(192, 168, 1, 20));
-    assert!(listening_at(Some(address), 9000).contains("http://192.168.1.20:9000"));
-    assert!(listening_at(None, 9000).contains("9000"));
+    assert_eq!(address_url(address, 9000), "http://192.168.1.20:9000");
+    let address = IpAddr::V6(Ipv6Addr::new(0xfe80, 0, 0, 0, 0, 0, 0, 1));
+    assert_eq!(address_url(address, 9000), "http://[fe80::1]:9000");
 }
 
 #[test]

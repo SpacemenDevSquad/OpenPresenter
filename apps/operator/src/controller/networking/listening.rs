@@ -159,6 +159,13 @@ impl Controller {
         }
     }
 
+    /// Where browsers on the network open OpenPresenter, while it listens
+    /// and the computer has an address.
+    pub(crate) fn web_address(&self) -> Option<String> {
+        self.network.server.as_ref()?;
+        network::local_address().map(|address| address_url(address, self.network_port()))
+    }
+
     /// Shows the Networking section: the switch, the port, and where
     /// remotes can find OpenPresenter.
     pub fn show_network_settings(&self) {
@@ -170,14 +177,19 @@ impl Controller {
         settings.set_listening(self.setting_on(ENABLED_SETTING));
         settings.set_locked(self.network.server.is_some() || self.network.starting);
         settings.set_port(port.to_string().into());
+        let address = self.web_address();
         let status = if self.network.starting {
             "Starting…".to_owned()
-        } else if self.network.server.is_some() {
-            listening_at(network::local_address(), port)
-        } else {
+        } else if self.network.server.is_none() {
             String::new()
+        } else if address.is_some() {
+            "Listening at".to_owned()
+        } else {
+            format!("Listening on port {port}")
         };
         settings.set_status(status.into());
+        settings.set_address(address.unwrap_or_default().into());
+        self.show_web_qr();
         let firewall = if self.network.server.is_some() {
             firewall_note(port)
         } else {
@@ -193,12 +205,10 @@ pub(crate) fn parse_port(text: &str) -> Option<u16> {
     text.trim().parse().ok().filter(|port| *port >= 1024)
 }
 
-/// Where remotes can reach OpenPresenter.
-pub(crate) fn listening_at(address: Option<std::net::IpAddr>, port: u16) -> String {
-    match address {
-        Some(address) => format!("Listening at http://{address}:{port}"),
-        None => format!("Listening on port {port}"),
-    }
+/// Where remotes can reach OpenPresenter at `address`. An IPv6 address
+/// goes in brackets, as browsers need.
+pub(crate) fn address_url(address: std::net::IpAddr, port: u16) -> String {
+    format!("http://{}", std::net::SocketAddr::new(address, port))
 }
 
 /// What to check when devices can't reach OpenPresenter.
