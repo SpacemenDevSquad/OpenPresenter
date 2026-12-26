@@ -10,6 +10,15 @@ use protocol::Command;
 use slint::ComponentHandle;
 use std::path::PathBuf;
 
+/// The tabs, as `Navigation.current-tab` numbers them.
+const SHOW_TAB: i32 = 0;
+const OVERLAYS_TAB: i32 = 2;
+const MACROS_TAB: i32 = 4;
+
+/// The Show sidebar's tabs, as `Navigation.sidebar-tab` numbers them.
+const LIBRARY_SIDEBAR: i32 = 0;
+const PLAYLIST_SIDEBAR: i32 = 1;
+
 /// This OpenPresenter's own playlist while it mirrors another.
 pub(crate) struct SetAside {
     file: Option<PathBuf>,
@@ -164,8 +173,20 @@ impl Controller {
     /// Shows whether this OpenPresenter is a mirror: the parts a mirror
     /// may not use are hidden.
     pub(crate) fn show_mirroring_role(&self) {
-        if let Some(ui) = self.ui.upgrade() {
-            ui.global::<ui::Mirroring>().set_joined(self.is_mirror());
+        let Some(ui) = self.ui.upgrade() else {
+            return;
+        };
+        let mirror = self.is_mirror();
+        ui.global::<ui::Mirroring>().set_joined(mirror);
+        let navigation = ui.global::<ui::Navigation>();
+        if mirror {
+            // Overlays, Macros and the library are hidden.
+            if matches!(navigation.get_current_tab(), OVERLAYS_TAB | MACROS_TAB) {
+                navigation.set_current_tab(SHOW_TAB);
+            }
+            if navigation.get_sidebar_tab() == LIBRARY_SIDEBAR {
+                navigation.set_sidebar_tab(PLAYLIST_SIDEBAR);
+            }
         }
     }
 }

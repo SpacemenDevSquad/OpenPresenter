@@ -1,6 +1,7 @@
 // The slim bar at the top: the tabs, the playlist's name, and how the output
 // is doing.
 
+import { Mirroring } from "../mirroring/connect.slint";
 import { NavButton } from "../controls/buttons.slint";
 import { Playlist } from "../playlist/playlist.slint";
 import { Panel, Theme } from "../theme/theme.slint";
@@ -67,14 +68,16 @@ export component TopBar inherits Rectangle {
                 active: Navigation.current-tab == 1;
                 clicked => { Navigation.current-tab = 1; }
             }
-            NavButton {
+            // A mirror can't see its master's props, themes or macros
+            // (ADR-0024).
+            if !Mirroring.joined: NavButton {
                 text: "Overlays";
                 icon: "M 12 3 L 21 8 L 12 13 L 3 8 Z M 3 12 L 12 17 L 21 12 M 3 16 L 12 21 L 21 16";
                 highlight: "M 12 3 L 21 8 L 12 13 L 3 8 Z";
                 active: Navigation.current-tab == 2;
                 clicked => { Navigation.current-tab = 2; }
             }
-            NavButton {
+            if !Mirroring.joined: NavButton {
                 text: "Macros";
                 icon: "M 8 6 L 2 12 L 8 18 M 16 6 L 22 12 L 16 18 M 14 4 L 10 20";
                 highlight: "M 13 3.7 L 15 4.2 L 11 20.3 L 9 19.8 Z";

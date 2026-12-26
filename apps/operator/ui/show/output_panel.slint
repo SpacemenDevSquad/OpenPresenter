@@ -10,6 +10,7 @@ import { Navigation } from "../window/navigation.slint";
 import { LiveMediaBar, LiveMedia } from "live_media.slint";
 import { OutputPreview } from "output_preview.slint";
 import { PopOutButton } from "pop_out_button.slint";
+import { Mirroring } from "../mirroring/connect.slint";
 import { PropsMenu } from "quick_menu.slint";
 import { TimersMenu } from "timers.slint";
 
@@ -72,17 +73,19 @@ export component OutputPanel inherits Panel {
         if LiveMedia.shown: LiveMediaBar {
             used => { root.focus-keys(); }
         }
-        Segments {
+        // A mirror has no macros, props or timers of its own (ADR-0024).
+        if Mirroring.joined: Rectangle { vertical-stretch: 1; }
+        if !Mirroring.joined: Segments {
             choices: ["Macros", "Props", "Timers"];
             current: Navigation.side-tab;
             chosen(index) => { Navigation.side-tab = index; root.focus-keys(); }
         }
         // The pinned macros (ADR-0014).
-        if Navigation.side-tab == 0: PinnedMacros {
+        if Navigation.side-tab == 0 && !Mirroring.joined: PinnedMacros {
             vertical-stretch: 1;
             add-clicked => { Navigation.current-tab = 4; }
         }
-        if Navigation.side-tab == 1: PropsMenu {
+        if Navigation.side-tab == 1 && !Mirroring.joined: PropsMenu {
             vertical-stretch: 1;
             add-clicked => {
                 Editor.set-overlay-section(0);
@@ -91,7 +94,7 @@ export component OutputPanel inherits Panel {
             // The arrow keys go back to the slides.
             used => { root.focus-keys(); }
         }
-        if Navigation.side-tab == 2: TimersMenu {
+        if Navigation.side-tab == 2 && !Mirroring.joined: TimersMenu {
             vertical-stretch: 1;
             used => { root.focus-keys(); }
         }

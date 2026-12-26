@@ -1,10 +1,11 @@
 // The sidebar on the left of the Show tab, with its Playlist, Library and
-// Reflow tabs. It folds away.
+// Reflow tabs (no Library on a mirror). It folds away.
 
 import { IconButton } from "../controls/buttons.slint";
 import { Segments } from "../controls/choices.slint";
 import { Library } from "../library/library.slint";
 import { LibraryTab } from "../library/library_tab.slint";
+import { Mirroring } from "../mirroring/connect.slint";
 import { PlaylistTab } from "../playlist/playlist_tab.slint";
 import { ReflowTab } from "../playlist/reflow_tab.slint";
 import { Panel } from "../theme/theme.slint";
@@ -19,6 +20,8 @@ export component Sidebar inherits Panel {
     // another tab is open.
     property <int> reflow-current: -1;
     property <int> reflow-cursor;
+    property <string> list-icon: "M 9 6 L 21 6 M 9 12 L 21 12 M 9 18 L 21 18 M 3 6 L 4.5 6 M 3 12 L 4.5 12 M 3 18 L 4.5 18";
+    property <string> reflow-icon: "M 17 3 L 21 7 L 17 11 M 21 7 L 5 7 L 5 11 M 7 21 L 3 17 L 7 13 M 3 17 L 19 17 L 19 13";
     width: Library.open ? root.open-width : 36px;
 
     if !Library.open: VerticalLayout {
@@ -38,15 +41,20 @@ export component Sidebar inherits Panel {
         spacing: 10px;
         HorizontalLayout {
             spacing: 6px;
-            Segments {
+            if !Mirroring.joined: Segments {
                 choices: ["Playlist", "Library", "Reflow"];
                 // A list, an open book, and two turning arrows.
-                icons: ["M 9 6 L 21 6 M 9 12 L 21 12 M 9 18 L 21 18 M 3 6 L 4.5 6 M 3 12 L 4.5 12 M 3 18 L 4.5 18",
-                    "M 12 6 C 9.5 4.5 6 4 3 4.5 L 3 18.5 C 6 18 9.5 18.5 12 20 C 14.5 18.5 18 18 21 18.5 L 21 4.5 C 18 4 14.5 4.5 12 6 Z M 12 6 L 12 20",
-                    "M 17 3 L 21 7 L 17 11 M 21 7 L 5 7 L 5 11 M 7 21 L 3 17 L 7 13 M 3 17 L 19 17 L 19 13"];
+                icons: [root.list-icon, "M 12 6 C 9.5 4.5 6 4 3 4.5 L 3 18.5 C 6 18 9.5 18.5 12 20 C 14.5 18.5 18 18 21 18.5 L 21 4.5 C 18 4 14.5 4.5 12 6 Z M 12 6 L 12 20", root.reflow-icon];
                 // Shown in another order than their numbers.
                 current: [1, 0, 2][Navigation.sidebar-tab];
                 chosen(index) => { Navigation.sidebar-tab = [1, 0, 2][index]; }
+            }
+            // A mirror can't see its master's library (ADR-0024).
+            if Mirroring.joined: Segments {
+                choices: ["Playlist", "Reflow"];
+                icons: [root.list-icon, root.reflow-icon];
+                current: Navigation.sidebar-tab == 2 ? 1 : 0;
+                chosen(index) => { Navigation.sidebar-tab = [1, 2][index]; }
             }
             IconButton {
                 y: 3px;
@@ -55,7 +63,7 @@ export component Sidebar inherits Panel {
             }
         }
 
-        if Navigation.sidebar-tab == 0: library := LibraryTab {}
+        if Navigation.sidebar-tab == 0 && !Mirroring.joined: library := LibraryTab {}
 
         if Navigation.sidebar-tab == 1: PlaylistTab {
             focus-keys => { root.focus-keys(); }

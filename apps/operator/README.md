@@ -363,7 +363,7 @@ What belongs to the whole window.
 
 | File | What it does |
 |---|---|
-| [`ui/window/top_bar.slint`](ui/window/top_bar.slint) | The bar at the top: the tabs, the playlist's name, the displays, and a bar each for videos converting and Bibles downloading. |
+| [`ui/window/top_bar.slint`](ui/window/top_bar.slint) | The bar at the top: the tabs (fewer on a mirror), the playlist's name, the displays, and a bar each for videos converting and Bibles downloading. |
 | [`ui/window/navigation.slint`](ui/window/navigation.slint) | Which screen is open, and which tab in it. |
 | [`ui/window/submenus.slint`](ui/window/submenus.slint) | What is chosen in the menus inside the File menu. |
 | [`ui/window/dialogs.slint`](ui/window/dialogs.slint) | The dialogs over the window, one at a time. |
@@ -424,12 +424,12 @@ The Show tab.
 |---|---|
 | [`ui/show/show_tab.slint`](ui/show/show_tab.slint) | The whole tab: the sidebar, the slides and the output side by side. |
 | [`ui/show/show.slint`](ui/show/show.slint) | What the tab shows, and what is done on it. |
-| [`ui/show/sidebar.slint`](ui/show/sidebar.slint) | The sidebar on the left, with its three tabs. |
+| [`ui/show/sidebar.slint`](ui/show/sidebar.slint) | The sidebar on the left, with its three tabs (two on a mirror). |
 | [`ui/show/slide_grid.slint`](ui/show/slide_grid.slint) | The slides of every presentation in the playlist. |
 | [`ui/show/slides.slint`](ui/show/slides.slint) | One slide's picture and menu, also used by the editor. |
 | [`ui/show/item_headings.slint`](ui/show/item_headings.slint) | The headings over each presentation, and the dividers. |
 | [`ui/show/deck_bar.slint`](ui/show/deck_bar.slint) | The bar over the slides while a library presentation is open. |
-| [`ui/show/output_panel.slint`](ui/show/output_panel.slint) | The panel on the right: the output and the quick menu. |
+| [`ui/show/output_panel.slint`](ui/show/output_panel.slint) | The panel on the right: the output and the quick menu (none on a mirror). |
 | [`ui/show/new_label.slint`](ui/show/new_label.slint) | The New Label pop-out, and the labels used last. |
 | [`ui/show/output_preview.slint`](ui/show/output_preview.slint) | The picture of a display's output. |
 | [`ui/show/pop_out_button.slint`](ui/show/pop_out_button.slint) | The button over that picture that opens a pop-out preview window. |

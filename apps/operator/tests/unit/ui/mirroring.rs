@@ -112,3 +112,27 @@ fn while_pairing_the_dialog_pairs_with_the_password_typed() {
     wait(20);
     assert_eq!(*asked.borrow(), ["hymns"]);
 }
+
+fn buttons_named(ui: &AppWindow, label: &str) -> usize {
+    ElementHandle::find_by_accessible_label(ui, label)
+        .filter(|element| element.accessible_role() == Some(AccessibleRole::Button))
+        .count()
+}
+
+#[test]
+fn a_mirror_has_no_library_overlays_or_macros() {
+    let ui = window(1400.0, 900.0);
+    ui.global::<ui::Library>().set_open(true);
+    ui.show().expect("shows");
+    wait(50);
+    for label in ["Library", "Overlays", "Macros"] {
+        assert!(buttons_named(&ui, label) > 0, "{label} before mirroring");
+    }
+    ui.global::<ui::Mirroring>().set_joined(true);
+    wait(50);
+    for label in ["Library", "Overlays", "Macros"] {
+        assert_eq!(buttons_named(&ui, label), 0, "{label} on a mirror");
+    }
+    assert!(buttons_named(&ui, "Playlist") > 0);
+    assert!(buttons_named(&ui, "Reflow") > 0);
+}

@@ -104,21 +104,26 @@ export component AppWindow inherits Window {
     changed settings-page => { Macros.stop-recording(); }
 
     MenuBar {
+        // A mirror's playlist is its master's, and its library is set
+        // aside (ADR-0024).
         Menu {
             title: "File";
             MenuItem {
                 title: "New";
+                enabled: !Mirroring.joined;
                 shortcut: Commands.new;
                 activated => { Files.new(); }
             }
             MenuItem {
                 title: "Open…";
+                enabled: !Mirroring.joined;
                 shortcut: Commands.open;
                 activated => { Files.open(); }
             }
             // The last playlists opened or saved, newest first (ADR-0004).
             Menu {
                 title: "Open Recent";
+                enabled: !Mirroring.joined;
                 for name[index] in Files.recent: MenuItem {
                     title: name;
                     activated => { submenus.choose(FileChoice.open-recent, index); }
@@ -136,12 +141,14 @@ export component AppWindow inherits Window {
             }
             MenuItem {
                 title: "Save As…";
+                enabled: !Mirroring.joined;
                 shortcut: Commands.save-as;
                 activated => { Files.save-as(); }
             }
             MenuSeparator {}
             Menu {
                 title: "Import to Library";
+                enabled: !Mirroring.joined;
                 MenuItem {
                     title: "Text File…";
                     shortcut: Commands.import-text;
@@ -175,6 +182,7 @@ export component AppWindow inherits Window {
             }
             Menu {
                 title: "Import Playlist";
+                enabled: !Mirroring.joined;
                 MenuItem {
                     title: "OpenPresenter Bundle (.opb)…";
                     shortcut: Commands.import-bundle;
@@ -188,6 +196,7 @@ export component AppWindow inherits Window {
             }
             Menu {
                 title: "Export Playlist";
+                enabled: !Mirroring.joined;
                 MenuItem {
                     title: "OpenPresenter Bundle (.opb)…";
                     shortcut: Commands.export-bundle;
@@ -196,6 +205,7 @@ export component AppWindow inherits Window {
             }
             MenuItem {
                 title: "Import Macro…";
+                enabled: !Mirroring.joined;
                 shortcut: Commands.import-macro;
                 activated => { Files.import-macro(); }
             }
@@ -254,14 +264,14 @@ export component AppWindow inherits Window {
                 shortcut: Commands.tab-edit;
                 activated => { Navigation.current-tab = 1; }
             }
-            MenuItem {
+            if !Mirroring.joined: MenuItem {
                 title: "Overlays";
                 shortcut: Commands.tab-overlays;
                 activated => { Navigation.current-tab = 2; }
             }
             // Macros comes before Settings, as the tabs do (Settings
             // keeps its tab number 3; Macros is 4).
-            MenuItem {
+            if !Mirroring.joined: MenuItem {
                 title: "Macros";
                 shortcut: Commands.tab-macros;
                 activated => { Navigation.current-tab = 4; }
@@ -273,7 +283,7 @@ export component AppWindow inherits Window {
             }
             MenuSeparator {}
             MenuItem {
-                title: "Show or Hide Library";
+                title: Mirroring.joined ? "Show or Hide Playlist" : "Show or Hide Library";
                 shortcut: Commands.library;
                 activated => { Library.toggle(); }
             }

@@ -388,7 +388,8 @@ Two computers on one network, the same build on both: the master with Networking
 | The mirror's selection and open slide stay put while the master adds or moves slides | | | |
 | Clicking a slide, Next, Previous, Clear and Black on the mirror go live on the master; the mirror shows what is live | | | |
 | Undo on either computer takes back only its own edit | | | |
-| File → Save on the mirror saves the master's file; New, Open and Save As do nothing on the mirror | | | |
+| File → Save on the mirror saves the master's file; New, Open, Open Recent, Save As and the imports are grayed out | | | |
+| A mirror shows no Overlays or Macros tab, no Library in the Show sidebar (Playlist and Reflow only) and no Macros, Props and Timers under the output preview; they come back after Stop Mirroring | | | |
 | Connection → Stop Mirroring brings the mirror's own playlist back as it was, unsaved changes too | | | |
 | Turning Mirroring or networking off on the master ends it; the mirror says Mirroring ended and gets its own playlist back | | | |
 | Connecting again later signs in without pairing; Remove on the master makes it pair again | | | |
