@@ -332,7 +332,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | The device's name is in its navbar; the pencil edits it in place (Enter or tapping away saves, Esc cancels, 20 characters at most), and OpenPresenter's list follows within a moment, while pairing too | | | |
 | The trash icon on a pairing device stops it, and the device says OpenPresenter stopped the pairing | | | |
 | Paired devices say Connected (blue) or Disconnected (red), with only a trash icon | | | |
-| Under Web Remote: "Works in Chrome 90+, Firefox 90+ and Safari 14.1+", read from the downloaded remote | | | |
+| Under Web Remote: "Works in Chrome 96+, Firefox 105+ and Safari 16.4+", read from the downloaded remote | | | |
 | A fresh library: everything under Networking and Remote Controller is off except Check for updates on launch | | | |
 | A browser too old for the remote (Safari 13) says it is too old instead of waiting | | | |
 | Without a required password, a device pairs with none; required but empty, it is refused | | | |
