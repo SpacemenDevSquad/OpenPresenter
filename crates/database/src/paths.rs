@@ -52,7 +52,7 @@ pub fn sounds_folder() -> Result<PathBuf, DbError> {
 
 /// The folder beside the media folder with the files OpenPresenter serves
 /// on the local network, such as the remote's pages (ADR-0023).
-const WEB_FILES_FOLDER: &str = "web-files";
+pub(crate) const WEB_FILES_FOLDER: &str = "web-files";
 
 /// The web files' folder (ADR-0023): the pages, scripts and styles the
 /// network server hands to browsers, next to the media folder. Only the

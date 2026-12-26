@@ -26,7 +26,8 @@
 //! Installing an update ([`download`], then [`install`]) downloads this
 //! system's installer, checks its signature as it arrives, unpacks it next
 //! to the installed app, and hands over to a small helper that replaces
-//! the app once OpenPresenter has quit (ADR-0018).
+//! the app once OpenPresenter has quit (ADR-0018). [`uninstall`] removes
+//! it the same way, with its files if the user wants (ADR-0017).
 //!
 //! ## Boundaries
 //!
@@ -46,6 +47,7 @@ pub use error::UpdateError;
 pub use version::{is_newer, is_pre_release};
 
 pub mod install;
+pub mod uninstall;
 
 #[cfg(test)]
 #[path = "../tests/unit/support.rs"]

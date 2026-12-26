@@ -260,10 +260,10 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Test | macOS | Windows | Linux |
 |---|---|---|---|
 | Settings → Deck defaults used by new decks | | | |
-| Settings → Developer: size, Open Logs Folder, Purge Logs, Detailed logs | | | |
+| Settings → Maintenance → Developer: size, Open Logs Folder, Purge Logs, Detailed logs | | | |
 | A crash (force-quit) shows the notice at the next start | | | |
 | Settings → Credits links open in the browser | | | |
-| Settings → Developer: frame times on the displays | | | |
+| Settings → Maintenance → Developer: frame times on the displays | | | |
 | Tooltips on settings and buttons | | | |
 | Menu bar: Import to Library, Edit, Window menu | | | |
 
@@ -280,7 +280,18 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Ignore: no pop-up again this session; Check Now still shows it | | | |
 | Automatically install updates: installs at quit; "Updated" notice at next start | | | |
 | Include pre-releases off (the default): Check Now never offers one. On: it does | | | |
-| Settings → Updates shows the new version afterwards | | | |
+| Settings → Maintenance → Updates shows the new version afterwards | | | |
+
+## Uninstall
+
+| Test | macOS | Windows | Linux |
+|---|---|---|---|
+| Settings → Maintenance → Uninstall OpenPresenter… in a developer build says "Not installed" | | | |
+| Cancel, or Cancel on "Remove the library too?", changes nothing | | | |
+| Keep Them: OpenPresenter and its output engine quit, the app is gone; reinstalled, the library, settings and logs are still there | | | |
+| Remove Everything: the app, the settings folder, the logs and any downloaded update are gone | | | |
+| Remove Everything with a library in a chosen folder: only OpenPresenter's files there go; the folder stays if anything else is in it | | | |
+| Uninstalling with unsaved changes asks about them first; Cancel there changes nothing | | | |
 
 ## Scripture
 

@@ -44,7 +44,7 @@ pub fn install_after_exit(prepared: &Prepared, restart: bool) -> Result<(), Upda
     platform::install_after_exit(prepared, restart)
 }
 
-fn failed(what: &str) -> impl Fn(std::io::Error) -> UpdateError + '_ {
+pub(crate) fn failed(what: &str) -> impl Fn(std::io::Error) -> UpdateError + '_ {
     move |error| UpdateError::Install(format!("{what}: {error}"))
 }
 
@@ -93,18 +93,18 @@ fn start_swap(prepared: &Prepared, start_command: &str) -> Result<(), UpdateErro
 
 /// Quotes `text` for the shell.
 #[cfg(unix)]
-fn quoted(text: &Path) -> String {
+pub(crate) fn quoted(text: &Path) -> String {
     format!("'{}'", text.to_string_lossy().replace('\'', r"'\''"))
 }
 
 #[cfg(target_os = "macos")]
-mod macos;
+pub(crate) mod macos;
 
 #[cfg(all(unix, not(target_os = "macos")))]
 mod linux;
 
 #[cfg(windows)]
-mod windows;
+pub(crate) mod windows;
 
 #[cfg(all(test, unix))]
 #[path = "../tests/unit/install.rs"]

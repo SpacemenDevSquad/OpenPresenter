@@ -12,7 +12,7 @@
 
 - A panic writes a crash file. Any other crash is found at the next start by a marker file that a normal end removes; the crash file then repeats the last 40 log lines.
 - The operator says so once at its next start. **Nothing is ever uploaded.**
-- Settings → Developer shows the size, opens and purges the folder, and turns on detailed logs from the next start.
+- Settings → Maintenance → Developer shows the size, opens and purges the folder, and turns on detailed logs from the next start.
 
 ## Why not
 

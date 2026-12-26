@@ -21,7 +21,7 @@ pub(super) fn prepare(downloaded: &Path) -> Result<Prepared, UpdateError> {
 }
 
 /// Quotes `text` for PowerShell.
-fn quoted(text: &Path) -> String {
+pub(crate) fn quoted(text: &Path) -> String {
     format!("'{}'", text.to_string_lossy().replace('\'', "''"))
 }
 

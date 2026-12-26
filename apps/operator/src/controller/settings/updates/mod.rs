@@ -1,4 +1,4 @@
-//! Updates (ADR-0018): Settings → Configuration → Updates (the
+//! Updates (ADR-0018): Settings → Maintenance → Updates (the
 //! "Check for updates" and "Automatically install updates" switches, Check
 //! Now, what the last check found), the Update Found pop-up, downloading
 //! and installing. The `updates` crate does the asking, the signature

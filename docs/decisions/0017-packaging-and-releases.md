@@ -24,6 +24,8 @@ How to do it is in `packaging/README.md`; this is why it is done that way.
 
 **The app icon** on macOS is an Icon Composer icon, `packaging/macos/AppIcon.icon`: the logo's gradient as the bottom layer and its screen above it. Xcode's `actool` compiles it into `Assets.car` (named by `CFBundleIconName`) and an `.icns` for systems before macOS 11; both are committed, so release machines needn't have Xcode 26. macOS 26 and later draw it in the system's own shape, light, dark or tinted; macOS 11 to 15 show actool's renders, on Apple's grid. (A hand-drawn `.icns` either looked too big on macOS 11 to 15, or was put in a gray square by macOS 26.) The gradient is a layer, not the icon's fill, because Icon Composer draws fills top to bottom only. The app icon on Windows is put inside both programs by `winresource`, at build time. Windows on every system set it through Slint.
 
+**Uninstalling is OpenPresenter's own job,** from Settings → Maintenance, because a Mac app or an AppImage has no uninstaller and deleting it leaves the library behind. It asks whether to keep the library, settings and logs, quits, and leaves a small helper (a shell script, or PowerShell on Windows) to wait for both programs to end, delete, and on Windows run the installer's own uninstaller. Only files OpenPresenter made are removed: a library in a chosen folder takes only its own files, and the folder only if nothing else is left. Backups in a chosen folder are kept.
+
 **GitHub builds releases** from a `v*` tag (`.github/workflows/release.yml`), with the same scripts as by hand.
 
 - Secrets are in two environments usable only from `main` and `v*` tags: `macos-signing`, and `release`, which **the owner must approve for each run**.
