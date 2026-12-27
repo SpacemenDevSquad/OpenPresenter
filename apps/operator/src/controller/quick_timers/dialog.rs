@@ -102,6 +102,10 @@ fn form_of(timer: &Timer) -> Form {
 impl Controller {
     /// The + under the list: the window, for a new timer.
     pub fn timers_add(&mut self) {
+        // A mirror can't make, change or delete timers (ADR-0024).
+        if self.is_mirror() {
+            return;
+        }
         self.quick_timers.editing = None;
         // A name no timer has yet: "Timer", else "Timer [1]" and so on.
         let names: Vec<String> = self
@@ -127,6 +131,10 @@ impl Controller {
 
     /// Right-click → Edit…: the window, for timer `index`.
     pub fn timers_edit(&mut self, index: usize) {
+        // A mirror can't make, change or delete timers (ADR-0024).
+        if self.is_mirror() {
+            return;
+        }
         let Some(listed) = self
             .quick_timers
             .list
@@ -223,6 +231,10 @@ impl Controller {
 
     /// Right-click → Delete: the timer goes.
     pub fn timers_delete(&mut self, index: usize) {
+        // A mirror can't make, change or delete timers (ADR-0024).
+        if self.is_mirror() {
+            return;
+        }
         let Some(id) = self
             .quick_timers
             .list

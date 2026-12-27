@@ -39,6 +39,9 @@ pub(crate) struct Joined {
     pub(crate) people: Vec<super::wire::Person>,
     /// This OpenPresenter's own playlist, until mirroring ends.
     pub(super) set_aside: Option<super::following::SetAside>,
+    /// The master's quick menu, and its props' pictures by id.
+    pub(super) quick: super::wire::QuickMenu,
+    pub(super) prop_pictures: std::collections::HashMap<i64, slint::Image>,
 }
 
 impl Joined {
@@ -186,6 +189,8 @@ impl Controller {
                     me: 0,
                     people: Vec::new(),
                     set_aside: None,
+                    quick: Default::default(),
+                    prop_pictures: Default::default(),
                 });
                 self.show_joining("Connecting…", true);
             }

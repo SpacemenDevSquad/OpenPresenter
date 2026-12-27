@@ -2,6 +2,7 @@
 // Reset; the + below adds one. Right-click to edit or delete one.
 
 import { IconButton, LineIcon } from "../controls/buttons.slint";
+import { Mirroring } from "../mirroring/connect.slint";
 import { Theme } from "../theme/theme.slint";
 
 export struct TimerEntry {
@@ -79,12 +80,15 @@ component TimerRow inherits Rectangle {
     animate background { duration: Theme.fade; easing: ease-out; }
     ContextMenuArea {
         Menu {
+            // A mirror can't change its master's timers (ADR-0024).
             MenuItem {
                 title: "Edit…";
+                enabled: !Mirroring.joined;
                 activated => { root.edit(); }
             }
             MenuItem {
                 title: "Delete";
+                enabled: !Mirroring.joined;
                 activated => { root.delete(); }
             }
         }
@@ -160,7 +164,8 @@ export component TimersMenu inherits VerticalLayout {
             }
         }
     }
-    HorizontalLayout {
+    // A mirror can't make timers (ADR-0024).
+    if !Mirroring.joined: HorizontalLayout {
         alignment: end;
         IconButton {
             icon: "+";

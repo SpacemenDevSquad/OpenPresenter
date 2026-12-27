@@ -14,6 +14,7 @@ mod media;
 pub(crate) mod people;
 mod place;
 pub(crate) mod presence;
+mod quick;
 pub(crate) mod settings;
 pub(crate) mod wire;
 
@@ -51,6 +52,8 @@ pub(crate) struct MirroringState {
     edit_count: u64,
     own_last_edit: u64,
     last_editor: Option<u64>,
+    /// The quick menu as mirrors last saw it.
+    quick_sent: std::cell::RefCell<Option<wire::QuickMenu>>,
 }
 
 impl Controller {

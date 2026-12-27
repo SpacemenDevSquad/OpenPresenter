@@ -147,6 +147,7 @@ impl Controller {
             self.send_to_mirror(connection, bytes);
         }
         self.send_people();
+        self.send_quick_menu();
     }
 
     /// A signed-in mirror said something.
@@ -184,6 +185,7 @@ impl Controller {
             ToMaster::Holding { slide, elements } => {
                 self.mirror_holds(connection, slide, elements);
             }
+            ToMaster::Quick(action) => self.mirror_pressed(action),
             ToMaster::Save => {
                 // A playlist never saved is saved from the master, which
                 // asks where.

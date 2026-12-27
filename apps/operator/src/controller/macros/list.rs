@@ -355,7 +355,10 @@ impl Controller {
             .position(|entry| Some(entry.id) == self.macros.selected)
             .map_or(-1, |index| index as i32);
         macros.set_entries(ModelRc::new(VecModel::from(entries)));
-        macros.set_pinned(ModelRc::new(VecModel::from(pinned)));
+        // A mirror shows its master's (ADR-0024).
+        if !self.is_mirror() {
+            macros.set_pinned(ModelRc::new(VecModel::from(pinned)));
+        }
         macros.set_selected(selected);
         macros.set_has_macro(self.macros.selected.is_some());
         self.show_hotkeys();

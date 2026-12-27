@@ -18,6 +18,8 @@
 
 **What is kept.** Paired mirrors, the Mirroring switches and this person's name and color go in the settings table (`mirroring.*`), and a mirror remembers its last master there too: a new table would set every library aside (pre-release libraries are checked table by table). The playlist's pictures, sounds and fonts are sent once each, as `.opp` files carry them; videos aren't sent yet.
 
+**The quick menu** on a mirror is the master's: the master sends its pinned macros, props (with their pictures) and timers whenever they change, and a press goes back as what it wants (run, on or off, start or stop, reset), done as a Controller's press would be (0023). A mirror can't make, change or delete them; its own timers wait until mirroring ends.
+
 **What a mirror does live** goes through the same `Command`s as the master's buttons: the mirror's link hands them to the master instead of its own output engine, and the master does only slide changes, clear, black, taking props off and pausing or seeking media. The whole playlist is never sent that way, only as changes.
 
 ## Why not

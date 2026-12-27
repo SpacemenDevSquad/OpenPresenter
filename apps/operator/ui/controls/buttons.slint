@@ -57,6 +57,9 @@ export component IconButton inherits Rectangle {
     // Shown when the pointer rests on the button ("" for none).
     in property <string> tooltip;
     callback clicked();
+    accessible-role: button;
+    accessible-label: root.tooltip;
+    accessible-action-default => { root.clicked(); }
     width: 26px;
     height: 26px;
     border-radius: Theme.radius;

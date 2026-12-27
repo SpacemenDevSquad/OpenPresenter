@@ -120,19 +120,34 @@ fn buttons_named(ui: &AppWindow, label: &str) -> usize {
 }
 
 #[test]
-fn a_mirror_has_no_library_overlays_or_macros() {
+fn a_mirror_has_no_library_overlays_or_macros_tab() {
     let ui = window(1400.0, 900.0);
     ui.global::<ui::Library>().set_open(true);
     ui.show().expect("shows");
     wait(50);
-    for label in ["Library", "Overlays", "Macros"] {
+    for label in ["Library", "Overlays"] {
         assert!(buttons_named(&ui, label) > 0, "{label} before mirroring");
     }
+    // The Macros tab, and the quick menu's Macros.
+    let macros_before = buttons_named(&ui, "Macros");
     ui.global::<ui::Mirroring>().set_joined(true);
     wait(50);
-    for label in ["Library", "Overlays", "Macros"] {
+    for label in ["Library", "Overlays"] {
         assert_eq!(buttons_named(&ui, label), 0, "{label} on a mirror");
     }
+    assert_eq!(buttons_named(&ui, "Macros"), macros_before - 1);
     assert!(buttons_named(&ui, "Playlist") > 0);
     assert!(buttons_named(&ui, "Reflow") > 0);
+}
+
+#[test]
+fn a_mirror_uses_the_master_s_timers_but_makes_none() {
+    let ui = window(1400.0, 900.0);
+    ui.global::<ui::Navigation>().set_side_tab(2);
+    ui.show().expect("shows");
+    wait(50);
+    assert_eq!(buttons_named(&ui, "New Timer"), 1);
+    ui.global::<ui::Mirroring>().set_joined(true);
+    wait(50);
+    assert_eq!(buttons_named(&ui, "New Timer"), 0);
 }

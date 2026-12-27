@@ -1,6 +1,7 @@
 // The pinned macros, beside the slides on the Show tab.
 
 import { ThemeButton } from "../controls/buttons.slint";
+import { Mirroring } from "../mirroring/connect.slint";
 import { QuickMenu } from "../show/quick_menu.slint";
 import { Theme } from "../theme/theme.slint";
 import { Macros } from "state.slint";
@@ -22,9 +23,14 @@ export component PinnedMacros inherits Rectangle {
         alignment: center;
         HorizontalLayout {
             alignment: center;
-            ThemeButton {
+            // A mirror can't make macros (ADR-0024).
+            if !Mirroring.joined: ThemeButton {
                 text: "Add a Macro";
                 clicked => { root.add-clicked(); }
+            }
+            if Mirroring.joined: Text {
+                text: "No macros";
+                color: Theme.muted-text;
             }
         }
     }

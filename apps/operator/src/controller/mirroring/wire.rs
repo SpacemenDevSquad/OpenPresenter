@@ -66,6 +66,15 @@ pub(crate) enum ToMirror {
     Live(LiveState),
     /// Who is editing, and where.
     People(Vec<Person>),
+    /// The master's quick menu, whenever it changes.
+    Quick(QuickMenu),
+    /// A prop's picture for the quick menu, as `0xRRGGBBAA` bytes.
+    PropPicture {
+        id: i64,
+        width: u32,
+        height: u32,
+        rgba: Vec<u8>,
+    },
     /// The playlist's name, and whether it has changes not yet saved,
     /// whenever the master's title shows something new.
     Title { name: String, unsaved: bool },
@@ -89,6 +98,57 @@ pub(crate) enum ToMaster {
     /// Do this live (a slide clicked, Next, black…), as the master's own
     /// buttons would.
     Command(Command),
+    /// A button of the master's quick menu was pressed.
+    Quick(QuickAction),
+}
+
+/// The master's quick menu (ADR-0024): its pinned macros, props and
+/// timers, as its Show tab shows them.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct QuickMenu {
+    pub(crate) macros: Vec<QuickMacro>,
+    pub(crate) props: Vec<QuickProp>,
+    pub(crate) timers: Vec<QuickTimer>,
+}
+
+/// A pinned macro.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct QuickMacro {
+    pub(crate) id: i64,
+    pub(crate) name: String,
+    /// Its place in `model::MacroSymbol::ALL`.
+    pub(crate) symbol: i32,
+    /// A run from its button is going.
+    pub(crate) running: bool,
+}
+
+/// A prop.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct QuickProp {
+    pub(crate) id: i64,
+    pub(crate) name: String,
+    /// On a display now.
+    pub(crate) on: bool,
+}
+
+/// A timer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct QuickTimer {
+    pub(crate) id: i64,
+    pub(crate) name: String,
+    /// As the master shows it ("4:59").
+    pub(crate) time: String,
+    pub(crate) running: bool,
+}
+
+/// A press in the master's quick menu. Each says what it wants, not what
+/// to toggle, so sending it twice does no harm.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) enum QuickAction {
+    RunMacro(i64),
+    SetProp { id: i64, on: bool },
+    SetTimer { id: i64, running: bool },
+    ResetTimer(i64),
 }
 
 /// A slide's tag, and its elements'.

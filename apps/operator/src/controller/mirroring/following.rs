@@ -60,6 +60,13 @@ impl Controller {
                 }
                 self.show_presence();
             }
+            ToMirror::Quick(menu) => self.master_quick(menu),
+            ToMirror::PropPicture {
+                id,
+                width,
+                height,
+                rgba,
+            } => self.master_prop_picture(id, width, height, &rgba),
             ToMirror::Title { name, unsaved } => {
                 if self.is_mirror() {
                     self.import_name = Some(name);
@@ -117,6 +124,7 @@ impl Controller {
         self.show_live();
         self.person_changed();
         self.holding_may_have_changed();
+        self.show_master_quick();
         self.show_mirroring_role();
         if let Some(ui) = self.ui.upgrade() {
             ui.global::<ui::Mirroring>().set_dialog_open(false);
@@ -183,6 +191,7 @@ impl Controller {
         self.presentation_changed();
         self.editor_refresh();
         self.show_live();
+        self.show_own_quick();
         self.show_mirroring_role();
     }
 

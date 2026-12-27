@@ -55,3 +55,28 @@ fn a_welcomed_playlist_keeps_its_tags() {
 fn bytes_that_are_not_a_message_are_none() {
     assert_eq!(decode::<ToMaster>(&[0xff, 0xff, 0xff]), None);
 }
+
+#[test]
+fn the_quick_menu_arrives_as_sent() {
+    let menu = QuickMenu {
+        macros: vec![QuickMacro {
+            id: 3,
+            name: "Walk-in".into(),
+            symbol: 2,
+            running: true,
+        }],
+        props: vec![QuickProp {
+            id: 9,
+            name: "Logo".into(),
+            on: false,
+        }],
+        timers: vec![QuickTimer {
+            id: 1,
+            name: "Sermon".into(),
+            time: "24:59".into(),
+            running: true,
+        }],
+    };
+    let bytes = encode(&ToMirror::Quick(menu.clone())).expect("encodes");
+    assert_eq!(decode(&bytes), Some(ToMirror::Quick(menu)));
+}

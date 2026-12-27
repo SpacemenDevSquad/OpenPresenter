@@ -17,6 +17,7 @@
 mod dialog;
 
 use crate::controller::Controller;
+use crate::controller::mirroring::wire::QuickAction;
 use crate::ui::{QuickTimers, TimerEntry};
 use database::TimerId;
 use macros::timers::counting::{self, State};
@@ -62,7 +63,7 @@ pub(crate) struct QuickTimersState {
     /// `None` until the list is first shown.
     pub(crate) list: Option<Vec<ListedTimer>>,
     /// The times last shown, to show them again only when they change.
-    shown: Vec<String>,
+    pub(crate) shown: Vec<String>,
     /// The timers' texts last sent to the output engine, for text boxes
     /// showing a timer (ADR-0010); `None` until sent on this connection.
     pub(crate) sent: Option<Vec<protocol::TimerText>>,
@@ -74,6 +75,10 @@ pub(crate) struct QuickTimersState {
 impl Controller {
     /// The Timers list came into view: the first time, the timers are read.
     pub fn timers_opened(&mut self) {
+        // A mirror shows its master's (ADR-0024).
+        if self.is_mirror() {
+            return;
+        }
         self.listed_timers();
         self.show_timers(true);
     }
@@ -102,6 +107,15 @@ impl Controller {
 
     /// Start or Stop on timer `index`.
     pub fn timers_start_stop(&mut self, index: usize) {
+        if self.quick_on_master(|menu| {
+            let timer = menu.timers.get(index)?;
+            Some(QuickAction::SetTimer {
+                id: timer.id,
+                running: !timer.running,
+            })
+        }) {
+            return;
+        }
         let now = SystemTime::now();
         if let Some(listed) = self.listed_timer(index) {
             let state = counting::start_or_stop(&listed.timer, listed.state, now);
@@ -112,6 +126,9 @@ impl Controller {
 
     /// Reset on timer `index`.
     pub fn timers_reset(&mut self, index: usize) {
+        if self.quick_on_master(|menu| Some(QuickAction::ResetTimer(menu.timers.get(index)?.id))) {
+            return;
+        }
         if let Some(listed) = self.listed_timer(index) {
             listed.set_state(State::Reset, SystemTime::now());
         }
@@ -128,6 +145,12 @@ impl Controller {
     /// "When timer ends" stacks; text boxes showing timers get their new
     /// time (ADR-0014).
     pub(crate) fn show_timers(&mut self, rows_changed: bool) {
+        // A mirror shows its master's timers, and its own wait till
+        // mirroring ends (ADR-0024).
+        if self.is_mirror() {
+            self.quick_timers.ticker.stop();
+            return;
+        }
         let now = SystemTime::now();
         let Some(list) = self.quick_timers.list.as_mut() else {
             return;

@@ -234,6 +234,7 @@ Mirroring (ADR-0024): other OpenPresenters editing this one's playlist live, or 
 | [`src/controller/mirroring/settings.rs`](src/controller/mirroring/settings.rs) | Settings → Connections → Mirroring: the switches, password, paired mirrors, and this person's name and color. |
 | [`src/controller/mirroring/people.rs`](src/controller/mirroring/people.rs) | The highlight colors to choose from, written and sent, and a person's initials. |
 | [`src/controller/mirroring/presence.rs`](src/controller/mirroring/presence.rs) | Who else is editing: their faces in the top bar and on the slides they have open, in the color of whoever there edited last. |
+| [`src/controller/mirroring/quick.rs`](src/controller/mirroring/quick.rs) | The master's pinned macros, props and timers on its mirrors, and their presses run on the master. |
 | [`src/controller/mirroring/locks.rs`](src/controller/mirroring/locks.rs) | Who holds which elements: telling the others, letting go of one the master gave someone else, and which can't be selected here. |
 | [`src/controller/mirroring/computer_name.rs`](src/controller/mirroring/computer_name.rs) | The computer's name, which a person's name starts as. |
 

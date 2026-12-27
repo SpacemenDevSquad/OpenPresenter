@@ -389,7 +389,8 @@ Two computers on one network, the same build on both: the master with Networking
 | Clicking a slide, Next, Previous, Clear and Black on the mirror go live on the master; the mirror shows what is live | | | |
 | Undo on either computer takes back only its own edit | | | |
 | File → Save on the mirror saves the master's file; New, Open, Open Recent, Save As and the imports are grayed out | | | |
-| A mirror shows no Overlays or Macros tab, no Library in the Show sidebar (Playlist and Reflow only) and no Macros, Props and Timers under the output preview; they come back after Stop Mirroring | | | |
+| A mirror shows no Overlays or Macros tab and no Library in the Show sidebar (Playlist and Reflow only); they come back after Stop Mirroring | | | |
+| Under the mirror's output preview, Macros, Props and Timers are the master's (props with pictures); running a macro, putting a prop on or off, and starting, stopping or resetting a timer happen on the master and light up on both; there is no + for timers, and Edit and Delete are grayed out | | | |
 | Connection → Stop Mirroring brings the mirror's own playlist back as it was, unsaved changes too | | | |
 | Turning Mirroring or networking off on the master ends it; the mirror says Mirroring ended and gets its own playlist back | | | |
 | Connecting again later signs in without pairing; Remove on the master makes it pair again | | | |
