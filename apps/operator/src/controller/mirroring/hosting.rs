@@ -90,8 +90,14 @@ impl Controller {
             } => self.mirror_signed_in(connection, key, name),
             MirrorEvent::Left { connection } => {
                 let mirrors = &mut self.mirroring.hosting.mirrors;
-                mirrors.retain(|mirror| mirror.connection != connection);
-                if mirrors.is_empty() && self.mirroring.joined.is_none() {
+                let left = mirrors
+                    .iter()
+                    .position(|mirror| mirror.connection == connection)
+                    .map(|index| mirrors.remove(index));
+                if let Some(left) = left {
+                    self.show_toast(format!("{} left", left.person.name));
+                }
+                if self.mirroring.hosting.mirrors.is_empty() && self.mirroring.joined.is_none() {
                     self.stop_baseline();
                 }
                 self.send_people();
@@ -112,6 +118,7 @@ impl Controller {
         self.send_edits();
         self.start_baseline();
         tracing::info!(name, "a mirror signed in");
+        self.show_toast(format!("{name} connected"));
         let person = Person {
             id: connection + 1,
             name,
@@ -122,6 +129,7 @@ impl Controller {
         let welcome = ToMirror::Welcome {
             you: person.id,
             name: self.file_display_name(),
+            unsaved: self.unsaved,
             playlist: self.presentation.clone(),
             tags: Tags::of(&self.presentation),
             media: self.all_media(),
@@ -196,9 +204,14 @@ impl Controller {
         self.show_mirror_devices();
     }
 
-    /// The playlist was saved here: mirrors show it saved, under its name.
-    pub(crate) fn mirroring_saved(&self) {
-        if let Some(bytes) = wire::encode(&ToMirror::Saved(self.file_display_name())) {
+    /// The title shows something new: mirrors show the name, and whether
+    /// it is saved.
+    pub(crate) fn mirroring_title_changed(&self, name: &str) {
+        let title = ToMirror::Title {
+            name: name.to_owned(),
+            unsaved: self.unsaved,
+        };
+        if let Some(bytes) = wire::encode(&title) {
             self.send_to_mirrors(&bytes, None);
         }
     }

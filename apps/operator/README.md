@@ -40,7 +40,7 @@ Connects the window to the controller: each file takes the clicks and typing of 
 | [`src/callbacks/macros.rs`](src/callbacks/macros.rs) | The Macros tab, and the macros' hotkeys. |
 | [`src/callbacks/displays.rs`](src/callbacks/displays.rs) | Settings → Displays, and its dialogs. |
 | [`src/callbacks/network.rs`](src/callbacks/network.rs) | Settings → Connections → Networking and Remote Control. |
-| [`src/callbacks/mirroring.rs`](src/callbacks/mirroring.rs) | Settings → Connections → Mirroring, and the Connection menu's dialog. |
+| [`src/callbacks/mirroring.rs`](src/callbacks/mirroring.rs) | Settings → Connections → Mirroring, the Connection menu's dialog, and the toasts' X. |
 | [`src/callbacks/commands.rs`](src/callbacks/commands.rs) | The commands' keys in Settings → Hotkeys. |
 | [`src/callbacks/settings.rs`](src/callbacks/settings.rs) | The rest of Settings → Configuration, and the sizes that are remembered. |
 | [`src/callbacks/credits.rs`](src/callbacks/credits.rs) | Fills Settings → Credits. |
@@ -93,6 +93,7 @@ The operator's state and behavior: what is open, what is live, and what every bu
 | [`src/controller/downloads.rs`](src/controller/downloads.rs) | The top bar's downloads bar, shared by Bible translations and the Web Remote. |
 | [`src/controller/history.rs`](src/controller/history.rs) | Keeps the steps for Undo and Redo, and gives them someone else's changes. |
 | [`src/controller/window.rs`](src/controller/window.rs) | Brings the window to the front, opens links and shows error messages. |
+| [`src/controller/toasts.rs`](src/controller/toasts.rs) | Short news in the window's corner, gone after 15 seconds or with its X. |
 
 ## `src/controller/editor/`
 
@@ -228,10 +229,11 @@ Mirroring (ADR-0024): other OpenPresenters editing this one's playlist live, or 
 | [`src/controller/mirroring/media.rs`](src/controller/mirroring/media.rs) | The pictures, sounds and fonts sent with the playlist, each once. |
 | [`src/controller/mirroring/place.rs`](src/controller/mirroring/place.rs) | Keeping the open slide and the selection in place while someone else's change moves things. |
 | [`src/controller/mirroring/hosting.rs`](src/controller/mirroring/hosting.rs) | The master's side: mirrors pairing and signed in, the playlist each gets, their changes passed on, and what they may do live. |
-| [`src/controller/mirroring/joining.rs`](src/controller/mirroring/joining.rs) | The mirror's side: the dialog that connects, pairs and remembers the master. |
+| [`src/controller/mirroring/joining.rs`](src/controller/mirroring/joining.rs) | The mirror's side: the dialog that connects, pairs and remembers the master, never while mirrors are connected here. |
 | [`src/controller/mirroring/following.rs`](src/controller/mirroring/following.rs) | A mirror following its master: its own playlist set aside and brought back, and live controls sent to the master. |
 | [`src/controller/mirroring/settings.rs`](src/controller/mirroring/settings.rs) | Settings → Connections → Mirroring: the switches, password, paired mirrors, and this person's name and color. |
-| [`src/controller/mirroring/people.rs`](src/controller/mirroring/people.rs) | The highlight colors to choose from, written and sent. |
+| [`src/controller/mirroring/people.rs`](src/controller/mirroring/people.rs) | The highlight colors to choose from, written and sent, and a person's initials. |
+| [`src/controller/mirroring/presence.rs`](src/controller/mirroring/presence.rs) | Who else is editing: their faces in the top bar. |
 | [`src/controller/mirroring/computer_name.rs`](src/controller/mirroring/computer_name.rs) | The computer's name, which a person's name starts as. |
 
 ## `src/controller/media/`
@@ -354,7 +356,8 @@ How the window looks, written in Slint. These files only lay things out and repo
 | File | What it does |
 |---|---|
 | [`ui/app.slint`](ui/app.slint) | The window: its menus, the screen that is open, and the dialogs over it. |
-| [`ui/mirroring/connect.slint`](ui/mirroring/connect.slint) | Connection → Mirror OpenPresenter Instance…: the master's address, the pairing code and password; and whether this OpenPresenter is a mirror. |
+| [`ui/mirroring/connect.slint`](ui/mirroring/connect.slint) | Connection → Mirror OpenPresenter Instance…: the master's address, the pairing code and password; whether this OpenPresenter is a mirror or has mirrors, and the others' faces. |
+| [`ui/mirroring/people.slint`](ui/mirroring/people.slint) | The others editing: overlapping circles in their colors with their initials. |
 | [`ui/images/`](ui/images/) | The two small patterns used as backgrounds. |
 
 ## `ui/window/`
@@ -363,10 +366,11 @@ What belongs to the whole window.
 
 | File | What it does |
 |---|---|
-| [`ui/window/top_bar.slint`](ui/window/top_bar.slint) | The bar at the top: the tabs (fewer on a mirror), the playlist's name, the displays, and a bar each for videos converting and Bibles downloading. |
+| [`ui/window/top_bar.slint`](ui/window/top_bar.slint) | The bar at the top: the tabs (fewer on a mirror), the playlist's name (the master's address on a mirror), the others' faces, the displays, and a bar each for videos converting and Bibles downloading. |
 | [`ui/window/navigation.slint`](ui/window/navigation.slint) | Which screen is open, and which tab in it. |
 | [`ui/window/submenus.slint`](ui/window/submenus.slint) | What is chosen in the menus inside the File menu. |
-| [`ui/window/dialogs.slint`](ui/window/dialogs.slint) | The dialogs over the window, one at a time. |
+| [`ui/window/dialogs.slint`](ui/window/dialogs.slint) | The dialogs over the window, one at a time, and the toasts. |
+| [`ui/window/toasts.slint`](ui/window/toasts.slint) | Short news in the top right corner, each with an X. |
 | [`ui/window/actions.slint`](ui/window/actions.slint) | Actions for the whole app, mostly from the menus. |
 | [`ui/window/status.slint`](ui/window/status.slint) | The link to the output engine, the number of displays, videos being converted and Bibles downloading. |
 

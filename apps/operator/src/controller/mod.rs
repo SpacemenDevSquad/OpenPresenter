@@ -25,6 +25,7 @@ pub(crate) mod quick_timers;
 pub(crate) mod settings;
 mod shared;
 pub(crate) mod show;
+mod toasts;
 pub(crate) mod window;
 
 use crate::connection::Link;
@@ -117,6 +118,8 @@ pub struct Controller {
     /// Other OpenPresenters editing this one's playlist, or the one this
     /// mirrors (ADR-0024).
     mirroring: mirroring::MirroringState,
+    /// Short news in the corner of the window.
+    toasts: toasts::Toasts,
     /// Bible translations: the list offered and the downloads (ADR-0022).
     scripture: crate::controller::media::scripture::Scripture,
     /// The Bible Verses dialog while it is open (ADR-0022).
@@ -245,6 +248,7 @@ impl Controller {
             conversions: crate::controller::media::videos::converting::Conversions::default(),
             network: networking::NetworkState::default(),
             mirroring: mirroring::MirroringState::default(),
+            toasts: toasts::Toasts::default(),
             scripture: crate::controller::media::scripture::Scripture::default(),
             verses: library::verses::dialog::VersesDialog::default(),
             playback: None,

@@ -228,6 +228,7 @@ impl Controller {
         let rows: Vec<ui::RemoteDeviceRow> = pairing.chain(paired).collect();
         ui.global::<ui::MirroringSettings>()
             .set_devices(Rc::new(VecModel::from(rows)).into());
+        self.show_people();
     }
 }
 

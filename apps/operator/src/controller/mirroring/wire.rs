@@ -47,6 +47,8 @@ pub(crate) enum ToMirror {
         you: u64,
         /// The playlist's name, as the master's title shows it.
         name: String,
+        /// The master has changes not yet saved.
+        unsaved: bool,
         playlist: Presentation,
         /// Its tags, which `playlist` doesn't carry.
         tags: Tags,
@@ -60,8 +62,9 @@ pub(crate) enum ToMirror {
     Live(LiveState),
     /// Who is editing, and where.
     People(Vec<Person>),
-    /// The master saved the playlist, under this name.
-    Saved(String),
+    /// The playlist's name, and whether it has changes not yet saved,
+    /// whenever the master's title shows something new.
+    Title { name: String, unsaved: bool },
 }
 
 /// What a mirror sends the master.

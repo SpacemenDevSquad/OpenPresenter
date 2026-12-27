@@ -21,3 +21,19 @@ fn a_color_is_sent_as_one_number() {
         0x12_3456
     );
 }
+
+#[test]
+fn a_color_comes_back_from_its_number() {
+    for color in PALETTE {
+        assert_eq!(color_from_number(color_to_number(color)), color);
+    }
+}
+
+#[test]
+fn initials_are_the_first_letters_of_two_words() {
+    assert_eq!(initials("sound booth"), "SB");
+    assert_eq!(initials("Peter's MacBook Pro"), "PM");
+    assert_eq!(initials("  Studio  "), "S");
+    assert_eq!(initials("(Front) iMac"), "FI");
+    assert_eq!(initials(""), "");
+}

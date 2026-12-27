@@ -176,7 +176,6 @@ impl Controller {
                 self.unsaved = false;
                 let saved = self.presentation.clone();
                 self.playlist_saved_for_remotes(path, &saved);
-                self.mirroring_saved();
                 if renamed {
                     // A new file: it joins the recent files (ADR-0004).
                     self.remember_recent(path);
@@ -280,6 +279,7 @@ impl Controller {
             return;
         };
         let name = self.file_display_name();
+        self.mirroring_title_changed(&name);
         let marker = if self.unsaved { " •" } else { "" };
         ui.set_window_title(format!("{name}{marker} — OpenPresenter").into());
         // The top bar and the playlist's heading leave out the extension.
@@ -289,7 +289,10 @@ impl Controller {
             .and_then(|path| path.file_stem())
             .map(|stem| stem.to_string_lossy().into_owned())
             .unwrap_or(name);
-        ui.global::<ui::Playlist>()
-            .set_name(format!("{short_name}{marker}").into());
+        let playlist = ui.global::<ui::Playlist>();
+        playlist.set_name(format!("{short_name}{marker}").into());
+        // A mirror's top bar says which master it follows (ADR-0024).
+        let bar_name = self.master_address().unwrap_or(short_name);
+        playlist.set_bar_name(format!("{bar_name}{marker}").into());
     }
 }

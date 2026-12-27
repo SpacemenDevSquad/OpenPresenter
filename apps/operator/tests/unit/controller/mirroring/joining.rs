@@ -27,3 +27,9 @@ fn nothing_remembered_is_no_master() {
     assert_eq!(read_master(""), None);
     assert_eq!(read_master("host\tnot a port"), None);
 }
+
+#[test]
+fn an_address_is_written_with_its_port() {
+    assert_eq!(master_address("192.168.1.250", 8543), "192.168.1.250:8543");
+    assert_eq!(master_address("fe80::1", 8543), "[fe80::1]:8543");
+}

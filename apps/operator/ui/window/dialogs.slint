@@ -22,6 +22,8 @@ import { SlideSizes } from "../settings/slide_sizes.slint";
 import { NewRatioDialog } from "../settings/new_ratio_dialog.slint";
 import { QuickTimers } from "../show/timers.slint";
 import { TimerDialog } from "../show/timer_dialog.slint";
+import { Theme } from "../theme/theme.slint";
+import { ToastStack } from "toasts.slint";
 
 export component OpenDialogs inherits Rectangle {
     if Displays.add-dialog-open: AddDisplayDialog {}
@@ -44,6 +46,8 @@ export component OpenDialogs inherits Rectangle {
     if BibleVerses.open: VersesDialogView {}
     if ProgressDialog.open: ShowProgress {}
     if Mirroring.dialog-open: MirrorDialog {}
+    // Below the top bar, over the dialogs, without taking their clicks.
+    ToastStack { top: 44px + 2 * Theme.gap; }
     // Over every other dialog: it may be about one of them.
     if MessageDialog.open: MessageOverlay {}
 }

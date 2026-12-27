@@ -20,6 +20,9 @@ pub(crate) struct NetworkState {
     pub(crate) server: Option<network::Server>,
     /// It is being started on a thread of its own.
     starting: bool,
+    /// Off while this OpenPresenter mirrors another (ADR-0024), whatever
+    /// the switch says.
+    paused: bool,
     /// The last server being stopped, on a thread of its own. The next one
     /// waits for it, so the port is free again.
     stopping: Option<JoinHandle<()>>,

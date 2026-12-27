@@ -41,6 +41,27 @@ pub(crate) fn color_to_number(color: Color) -> u32 {
     u32::from(color.red()) << 16 | u32::from(color.green()) << 8 | u32::from(color.blue())
 }
 
+/// The color sent as `0xRRGGBB`.
+pub(crate) fn color_from_number(number: u32) -> Color {
+    let [_, red, green, blue] = number.to_be_bytes();
+    Color::from_rgb_u8(red, green, blue)
+}
+
+/// One or two letters for a person's face: the first letters of the first
+/// two words of the name ("Sound Booth" → "SB"), or of the one word.
+pub(crate) fn initials(name: &str) -> String {
+    let mut letters = name
+        .split_whitespace()
+        .filter_map(|word| word.chars().find(|character| character.is_alphanumeric()));
+    let first = letters.next();
+    let second = letters.next();
+    first
+        .into_iter()
+        .chain(second)
+        .flat_map(char::to_uppercase)
+        .collect()
+}
+
 #[cfg(test)]
 #[path = "../../../tests/unit/controller/mirroring/people.rs"]
 mod tests;

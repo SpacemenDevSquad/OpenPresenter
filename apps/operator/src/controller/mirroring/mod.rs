@@ -12,6 +12,7 @@ pub(crate) mod joining;
 mod media;
 pub(crate) mod people;
 mod place;
+mod presence;
 pub(crate) mod settings;
 pub(crate) mod wire;
 

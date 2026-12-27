@@ -42,6 +42,8 @@ import { DeckSettings } from "settings/deck.slint";
 import { NetworkSettings, RemoteDeviceRow } from "settings/network.slint";
 import { MirroringSettings } from "settings/mirroring.slint";
 import { Mirroring } from "mirroring/connect.slint";
+import { PersonIcon } from "mirroring/people.slint";
+import { Toasts, ToastRow } from "window/toasts.slint";
 import { CustomSize, SlideSizes } from "settings/slide_sizes.slint";
 import { DeveloperSettings } from "settings/developer.slint";
 import { SavingSettings } from "settings/saving.slint";
@@ -68,7 +70,7 @@ import { OpenDialogs } from "window/dialogs.slint";
 import { FileChoice, Submenus } from "window/submenus.slint";
 import { TopBar } from "window/top_bar.slint";
 
-export { CustomSize, SlideSizes, Navigation, AppActions, Status, Files, Show, OutputPreview, LiveMedia, Playlist, Reflow, Library, AddSong, Displays, CategoryDialog, ThemeDialog, ConflictDialog, ConfirmDialog, MessageDialog, MessageWindow, NameDialog, ProgressDialog, RestoreDialog, MediaDialog, StoredEntry, TranslationDialog, TranslationRow, BibleVerses, VerseRow, VerseTranslationRow, SlideLabels, RecentLabel, UpdateDialog, DeckSettings, MediaSettings, VideoSettings, AudioSettings, SavingSettings, BackupSettings, UpdateSettings, NetworkSettings, RemoteDeviceRow, MirroringSettings, Mirroring, DeveloperSettings, MaintenanceSettings, Credits, ConnectionState, DisplayData, CategoryRow, CreditRow, Theme, QuickMenu, QuickTimers, TimerEntry, Props, PropEntry, Sizes, Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, ElementConfig, Looks, EditorElement, SelectionRect, DesignData, GuideLine, LinePiece, PointPlace, PlaybackWindow, SkipData }
+export { CustomSize, SlideSizes, Navigation, AppActions, Status, Files, Show, OutputPreview, LiveMedia, Playlist, Reflow, Library, AddSong, Displays, CategoryDialog, ThemeDialog, ConflictDialog, ConfirmDialog, MessageDialog, MessageWindow, NameDialog, ProgressDialog, RestoreDialog, MediaDialog, StoredEntry, TranslationDialog, TranslationRow, BibleVerses, VerseRow, VerseTranslationRow, SlideLabels, RecentLabel, UpdateDialog, DeckSettings, MediaSettings, VideoSettings, AudioSettings, SavingSettings, BackupSettings, UpdateSettings, NetworkSettings, RemoteDeviceRow, MirroringSettings, Mirroring, PersonIcon, Toasts, ToastRow, DeveloperSettings, MaintenanceSettings, Credits, ConnectionState, DisplayData, CategoryRow, CreditRow, Theme, QuickMenu, QuickTimers, TimerEntry, Props, PropEntry, Sizes, Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, ElementConfig, Looks, EditorElement, SelectionRect, DesignData, GuideLine, LinePiece, PointPlace, PlaybackWindow, SkipData }
 
 export component AppWindow inherits Window {
     title: root.window-title;
@@ -293,6 +295,7 @@ export component AppWindow inherits Window {
             title: "Connection";
             if !Mirroring.joined: MenuItem {
                 title: "Mirror OpenPresenter Instance…";
+                enabled: !Mirroring.hosting;
                 activated => { Mirroring.open-dialog(); }
             }
             if Mirroring.joined: MenuItem {

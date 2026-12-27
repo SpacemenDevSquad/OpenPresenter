@@ -1,7 +1,8 @@
-// The slim bar at the top: the tabs, the playlist's name, and how the output
-// is doing.
+// The slim bar at the top: the tabs, the playlist's name, the others
+// editing it, and how the output is doing.
 
 import { Mirroring } from "../mirroring/connect.slint";
+import { PeopleIcons } from "../mirroring/people.slint";
 import { NavButton } from "../controls/buttons.slint";
 import { Playlist } from "../playlist/playlist.slint";
 import { Panel, Theme } from "../theme/theme.slint";
@@ -93,14 +94,14 @@ export component TopBar inherits Rectangle {
                 clicked => { Navigation.current-tab = 3; }
             }
         }
-        // The playlist's name: in the middle, or beside the buttons
-        // when the window is narrow.
+        // The playlist's name, or on a mirror the master's address: in
+        // the middle, or beside the buttons when the window is narrow.
         Text {
             property <length> room-left: screens.x + screens.width + 16px;
             x: Math.max(self.room-left, (parent.width - self.width) / 2);
             width: Math.max(0px, Math.min(self.preferred-width, status.x - 16px - self.room-left));
             height: parent.height;
-            text: Playlist.name;
+            text: Playlist.bar-name;
             font-weight: 600;
             color: Theme.text;
             vertical-alignment: center;
@@ -124,6 +125,12 @@ export component TopBar inherits Rectangle {
                 details: Status.downloading-details;
             }
             if Status.downloading: Rectangle { width: 8px; }
+            // The others editing the playlist (ADR-0024).
+            if Mirroring.people.length > 0: PeopleIcons {
+                y: (parent.height - self.height) / 2;
+                people: Mirroring.people;
+            }
+            if Mirroring.people.length > 0: Rectangle { width: 8px; }
             Rectangle {
                 y: (parent.height - self.height) / 2;
                 width: 9px;

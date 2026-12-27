@@ -1,0 +1,71 @@
+// Short news in the top right corner, such as a mirror connecting
+// (ADR-0024). Each goes by itself after a while, or with its X.
+
+import { LineIcon } from "../controls/buttons.slint";
+import { Theme } from "../theme/theme.slint";
+
+export struct ToastRow {
+    id: int,
+    text: string,
+}
+
+export global Toasts {
+    // Oldest first.
+    in property <[ToastRow]> shown;
+    callback dismiss(int);
+}
+
+component Toast inherits Rectangle {
+    in property <ToastRow> toast;
+    width: 280px;
+    height: 40px;
+    background: Theme.surface;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: Theme.glass-edge;
+    drop-shadow-blur: 12px;
+    drop-shadow-color: #00000060;
+    Text {
+        x: 14px;
+        width: parent.width - 14px - close.width - 8px;
+        text: root.toast.text;
+        color: Theme.text;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    close := Rectangle {
+        x: parent.width - self.width - 6px;
+        y: (parent.height - self.height) / 2;
+        width: 28px;
+        height: 28px;
+        border-radius: Theme.radius;
+        background: touch.has-hover ? Theme.hover : transparent;
+        accessible-role: button;
+        accessible-label: "Dismiss";
+        accessible-action-default => { Toasts.dismiss(root.toast.id); }
+        LineIcon {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: 14px;
+            height: 14px;
+            stroke-width: 1.8px;
+            commands: "M 5 5 L 19 19 M 19 5 L 5 19";
+            tint: Theme.muted-text;
+        }
+        touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { Toasts.dismiss(root.toast.id); }
+        }
+    }
+}
+
+// Placed over the window, below the top bar. Only the toasts take clicks.
+export component ToastStack inherits Rectangle {
+    // How far down the window they start.
+    in property <length> top;
+    for row[index] in Toasts.shown: Toast {
+        x: parent.width - self.width - 2 * Theme.gap;
+        y: root.top + index * (self.height + Theme.gap);
+        toast: row;
+    }
+}

@@ -34,17 +34,20 @@ impl Controller {
             ToMirror::Welcome {
                 you,
                 name,
+                unsaved,
                 mut playlist,
                 tags,
                 media,
                 live,
-            } => self.welcomed(you, name, &mut playlist, &tags, media, live),
+            } => {
+                self.welcomed(you, name, &mut playlist, &tags, media, live);
+                self.unsaved = unsaved;
+                self.show_title();
+            }
             ToMirror::Change { change, media } => {
+                // The master says next whether it is saved.
                 if self.is_mirror() {
                     self.apply_others_change(&change, media);
-                    // The master keeps it unsaved, not the mirror.
-                    self.unsaved = false;
-                    self.show_title();
                 }
             }
             ToMirror::Live(live) => {
@@ -55,10 +58,14 @@ impl Controller {
                 if let Some(joined) = &mut self.mirroring.joined {
                     joined.people = people;
                 }
+                self.show_people();
             }
-            ToMirror::Saved(name) => {
-                self.import_name = Some(name);
-                self.show_title();
+            ToMirror::Title { name, unsaved } => {
+                if self.is_mirror() {
+                    self.import_name = Some(name);
+                    self.unsaved = unsaved;
+                    self.show_title();
+                }
             }
         }
     }
@@ -143,9 +150,17 @@ impl Controller {
         self.leave_master();
     }
 
+    /// Disconnects from the master, if connected, brings this
+    /// OpenPresenter's own playlist back, and networking if it was on.
+    pub(super) fn leave_master(&mut self) {
+        self.drop_master();
+        self.resume_network();
+        self.show_people();
+    }
+
     /// Disconnects from the master, if connected, and brings this
     /// OpenPresenter's own playlist back.
-    pub(super) fn leave_master(&mut self) {
+    pub(super) fn drop_master(&mut self) {
         let Some(joined) = self.mirroring.joined.take() else {
             return;
         };

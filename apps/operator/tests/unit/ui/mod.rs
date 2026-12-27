@@ -27,6 +27,7 @@ mod message;
 mod mirroring;
 mod network;
 mod pop_out;
+mod presence;
 mod prop_transition;
 mod scripture;
 mod settings;

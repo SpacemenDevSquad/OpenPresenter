@@ -4,13 +4,13 @@
 
 ## Decision
 
-**One OpenPresenter (the master) lets others (mirrors) edit its open playlist and run its service.** A mirror connects with Connection → Mirror OpenPresenter Instance…, typing the master's address and port. The master needs Networking on (0023) and Settings → Connections → Mirroring on; mirrors use the same port as remotes.
+**One OpenPresenter (the master) lets others (mirrors) edit its open playlist and run its service.** A mirror connects with Connection → Mirror OpenPresenter Instance…, typing the master's address and port. The master needs Networking on (0023) and Settings → Connections → Mirroring on; mirrors use the same port as remotes. **No circles:** a mirror's own networking is off while it mirrors (its remotes are let go, and it comes back after), and an OpenPresenter with mirrors connected or pairing can't mirror another. Otherwise two OpenPresenters could mirror each other.
 
 **What a mirror can do:** edit the master's open playlist, take slides live on the master's displays, and use the master's quick menu: run pinned macros, put props on and off, start, stop and reset timers (not make them). Save saves the master's file on the master; Save As and Open are off. A mirror can't see the master's library, macros, props, themes or screens: the Show sidebar has only Playlist and Reflow, and Overlays and Macros are hidden. The mirror's own playlist and library are set aside, untouched, and come back when it disconnects. Its own displays go blank while it mirrors.
 
 **Edits are live, slide by slide.** What changed is sent as it changes, a few times a second during a drag or while typing: the slides, decks and dividers that differ, and where they moved. The master orders every change and passes it on to the other mirrors. Two people never edit the same element: **selecting an element locks it** to whoever selected it, until they deselect it, leave the slide or disconnect. Nobody else can select, move, change or delete it meanwhile. Moving, duplicating or deleting a whole slide stays allowed; deleting it drops its locks.
 
-**Everyone shows who is where.** Each person (the master's too) has a name and a highlight color, set in Mirroring. A slide being edited has a border in the color of whoever changed it last and round icons with their initials, overlapping when several are on it. A locked element is outlined in its holder's color.
+**Everyone shows who is where.** Each person (the master's too) has a name and a highlight color, set in Mirroring. The others' faces sit in the top bar beside the displays, and the master gets a toast when a mirror connects or leaves. A mirror's top bar shows the master's address instead of the playlist's name; its title and saved dot follow the master's. A slide being edited has a border in the color of whoever changed it last and round icons with their initials, overlapping when several are on it. A locked element is outlined in its holder's color.
 
 **Undo undoes only your own changes:** someone else's change is applied to every undo and redo step too, so going back takes out only yours.
 

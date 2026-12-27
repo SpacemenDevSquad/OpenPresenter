@@ -1,5 +1,5 @@
-//! Settings → Connections → Mirroring, and Connection → Mirror
-//! OpenPresenter Instance… (ADR-0024).
+//! Settings → Connections → Mirroring, Connection → Mirror OpenPresenter
+//! Instance…, and the toasts saying who connected (ADR-0024).
 
 use crate::controller::with_controller;
 use crate::ui::{self, AppWindow};
@@ -31,4 +31,7 @@ pub(super) fn connect(ui: &AppWindow) {
     mirroring.on_pair(|password| with_controller(|c| c.pair_with_master(&password)));
     mirroring.on_cancel(|| with_controller(|c| c.cancel_mirror_dialog()));
     mirroring.on_stop(|| with_controller(|c| c.stop_mirroring()));
+
+    ui.global::<ui::Toasts>()
+        .on_dismiss(|id| with_controller(|c| c.dismiss_toast(id)));
 }

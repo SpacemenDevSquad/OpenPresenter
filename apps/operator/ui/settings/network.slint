@@ -20,6 +20,8 @@ export global NetworkSettings {
     // listening, `locked`), and where remotes can find OpenPresenter.
     in-out property <bool> listening;
     in property <bool> locked;
+    // Off while this OpenPresenter mirrors another (ADR-0024).
+    in property <bool> paused;
     in-out property <string> port;
     in property <string> status;
     // The address browsers open ("" when it isn't known), shown after
@@ -83,6 +85,7 @@ export component NetworkOptions inherits VerticalLayout {
     CheckBox {
         text: "Listen on the network";
         checked <=> NetworkSettings.listening;
+        enabled: !NetworkSettings.paused;
         toggled => { NetworkSettings.set-listening(self.checked); }
     }
     HorizontalLayout {

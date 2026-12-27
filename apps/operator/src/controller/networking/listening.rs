@@ -33,8 +33,12 @@ impl Controller {
         }
     }
 
-    /// The Networking switch.
+    /// The Networking switch. It can't be changed while mirroring.
     pub fn set_networking(&mut self, on: bool) {
+        if self.network.paused {
+            self.show_network_settings();
+            return;
+        }
         self.save_setting(ENABLED_SETTING, if on { "true" } else { "false" });
         if on {
             self.start_network();
@@ -54,8 +58,26 @@ impl Controller {
         self.show_network_settings();
     }
 
+    /// Mirroring another OpenPresenter: networking stops until it ends, so
+    /// nobody mirrors a mirror (ADR-0024). Remotes connected here are let
+    /// go.
+    pub(crate) fn pause_network(&mut self) {
+        self.network.paused = true;
+        self.stop_network();
+        self.show_network_settings();
+    }
+
+    /// Mirroring ended: networking comes back if its switch is on.
+    pub(crate) fn resume_network(&mut self) {
+        if !std::mem::take(&mut self.network.paused) {
+            return;
+        }
+        self.start_network_if_on();
+        self.show_network_settings();
+    }
+
     fn start_network(&mut self) {
-        if self.network.server.is_some() || self.network.starting {
+        if self.network.server.is_some() || self.network.starting || self.network.paused {
             return;
         }
         let web_files = match database::web_files_folder() {
@@ -110,8 +132,10 @@ impl Controller {
     fn network_started(&mut self, started: Result<Server, NetworkError>) {
         self.network.starting = false;
         match started {
-            // Turned off while it started.
-            Ok(server) if !self.setting_on(ENABLED_SETTING) => self.stop_server(server),
+            // Turned off, or mirroring began, while it started.
+            Ok(server) if !self.setting_on(ENABLED_SETTING) || self.network.paused => {
+                self.stop_server(server)
+            }
             Ok(server) => {
                 self.network.server = Some(server);
                 self.send_theme_to_remotes();
@@ -177,10 +201,13 @@ impl Controller {
         let settings = ui.global::<ui::NetworkSettings>();
         let port = self.network_port();
         settings.set_listening(self.setting_on(ENABLED_SETTING));
+        settings.set_paused(self.network.paused);
         settings.set_locked(self.network.server.is_some() || self.network.starting);
         settings.set_port(port.to_string().into());
         let address = self.web_address();
-        let status = if self.network.starting {
+        let status = if self.network.paused {
+            "Off while mirroring".to_owned()
+        } else if self.network.starting {
             "Starting…".to_owned()
         } else if self.network.server.is_none() {
             String::new()

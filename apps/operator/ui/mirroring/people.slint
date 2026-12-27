@@ -1,0 +1,45 @@
+// The other people editing the playlist with you (ADR-0024): a row of
+// circles in their colors with their initials, overlapping like Google
+// Docs'. Hover one for the name.
+
+export struct PersonIcon {
+    initials: string,
+    name: string,
+    color: color,
+}
+
+component Face inherits Rectangle {
+    in property <PersonIcon> person;
+    width: 22px;
+    height: 22px;
+    border-radius: self.width / 2;
+    background: root.person.color;
+    // A ring in the bar's color keeps overlapping faces apart.
+    border-width: 1.5px;
+    border-color: #00000080;
+    accessible-role: text;
+    accessible-label: root.person.name;
+    Text {
+        text: root.person.initials;
+        font-size: 10px;
+        font-weight: 700;
+        // The palette is light: dark initials read best.
+        color: #111111;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    TouchArea { }
+    Tooltip { text: @markdown("\{root.person.name}"); }
+}
+
+export component PeopleIcons inherits Rectangle {
+    in property <[PersonIcon]> people;
+    // Each face covers part of the one before it.
+    property <length> step: 15px;
+    width: root.people.length == 0 ? 0px : 22px + (root.people.length - 1) * root.step;
+    height: 22px;
+    for person[index] in root.people: Face {
+        x: index * root.step;
+        person: person;
+    }
+}

@@ -31,6 +31,7 @@ fn a_welcomed_playlist_keeps_its_tags() {
     let welcome = ToMirror::Welcome {
         you: 3,
         name: "Sunday.opp".into(),
+        unsaved: false,
         playlist: sent.clone(),
         tags: Tags::of(&sent),
         media: Media::default(),

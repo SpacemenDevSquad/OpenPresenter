@@ -28,6 +28,8 @@ pub(crate) enum Stage {
 /// The master this OpenPresenter mirrors, or is connecting to.
 pub(crate) struct Joined {
     pub(super) client: MirrorClient,
+    /// The master's address and port, as the top bar shows them.
+    pub(super) address: String,
     /// Tells this connection's updates from an earlier one's.
     serial: u64,
     pub(crate) stage: Stage,
@@ -76,6 +78,15 @@ pub(crate) fn write_master(master: &Master) -> String {
         master.identity.as_deref().unwrap_or_default(),
         master.secret.as_deref().unwrap_or_default()
     )
+}
+
+/// `host` and `port` as people write them: an IPv6 address in brackets.
+pub(crate) fn master_address(host: &str, port: u16) -> String {
+    if host.contains(':') {
+        format!("[{host}]:{port}")
+    } else {
+        format!("{host}:{port}")
+    }
 }
 
 /// What a refusal means, for the dialog.
@@ -150,7 +161,16 @@ impl Controller {
                 secret: None,
             },
         };
-        self.leave_master();
+        // Mirrors connected here can't follow this one to another master,
+        // and two OpenPresenters can't mirror each other.
+        if !self.mirroring.hosting.mirrors.is_empty() || !self.mirroring.hosting.pairing.is_empty()
+        {
+            self.show_joining("Mirrors are connected here.", false);
+            return;
+        }
+        let address = master_address(&master.host, master.port);
+        self.drop_master();
+        self.pause_network();
         let serial = self.mirroring.joining_serial.wrapping_add(1);
         self.mirroring.joining_serial = serial;
         let updates = move |update| {
@@ -160,6 +180,7 @@ impl Controller {
             Ok(client) => {
                 self.mirroring.joined = Some(Joined {
                     client,
+                    address,
                     serial,
                     stage: Stage::Connecting,
                     me: 0,
@@ -168,8 +189,20 @@ impl Controller {
                 });
                 self.show_joining("Connecting…", true);
             }
-            Err(error) => self.show_joining(&error.to_string(), false),
+            Err(error) => {
+                self.resume_network();
+                self.show_joining(&error.to_string(), false);
+            }
         }
+    }
+
+    /// The master's address and port, while this OpenPresenter mirrors it.
+    pub(crate) fn master_address(&self) -> Option<String> {
+        self.mirroring
+            .joined
+            .as_ref()
+            .filter(|joined| joined.welcomed())
+            .map(|joined| joined.address.clone())
     }
 
     /// The dialog's Pair button, with the password typed.

@@ -11,6 +11,9 @@ export struct PlaylistRow {
 export global Playlist {
     // Its name, and what is in it, for example "5 items · 42 slides".
     in property <string> name;
+    // What the top bar shows: the name, or on a mirror the master's
+    // address (ADR-0024).
+    in property <string> bar-name;
     in property <string> summary;
     // Its decks and dividers, and the selected one (-1 for none).
     in property <[PlaylistRow]> entries;
