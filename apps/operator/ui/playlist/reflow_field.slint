@@ -18,6 +18,8 @@ export component ReflowField inherits Rectangle {
     in property <int> focus-serial;
     callback edited(string);
     callback focused();
+    // The field got (`true`) or lost the typing.
+    callback typing(bool);
     callback cursor-moved(int);
     // ⌘Enter: split at the cursor. Backspace at the start of any of a
     // slide's fields: join.
@@ -142,8 +144,8 @@ export component ReflowField inherits Rectangle {
                     height: root.entry.element >= 0 ? input.preferred-height + 10px : 0px;
                     background: Theme.control;
                     border-radius: 4px;
-                    border-width: input.has-focus ? 1px : 0px;
-                    border-color: Theme.accent;
+                    border-width: root.entry.held ? 1.5px : input.has-focus ? 1px : 0px;
+                    border-color: root.entry.held ? root.entry.held-color : Theme.accent;
                     FocusScope {
                         capture-key-pressed(event) => {
                             // The command keys (Settings → Hotkeys, ADR-0015).
@@ -177,8 +179,10 @@ export component ReflowField inherits Rectangle {
                             wrap: word-wrap;
                             single-line: false;
                             horizontal-alignment: center;
+                            read-only: root.entry.held;
                             edited => { root.edited(self.text); }
                             changed has-focus => {
+                                root.typing(self.has-focus);
                                 if (self.has-focus) {
                                     root.focused();
                                     root.cursor-moved(self.cursor-position-byte-offset);

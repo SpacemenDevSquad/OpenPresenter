@@ -27,6 +27,7 @@ pub(super) fn connect(ui: &AppWindow) {
     let reflow = ui.global::<ui::Reflow>();
     reflow.on_edited(|row, text| with_controller(|c| c.reflow_edited(row, &text)));
     reflow.on_focused(|row| with_controller(|c| c.reflow_focused(row)));
+    reflow.on_typing(|row, on| with_controller(|c| c.reflow_typing(row, on)));
     reflow.on_insert_break(|row, at| with_controller(|c| c.reflow_break(row, at)));
     reflow.on_delete_break(|row| with_controller(|c| c.reflow_merge(row)));
 }

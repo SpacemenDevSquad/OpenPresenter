@@ -10,7 +10,7 @@
 
 **Edits are live, slide by slide.** What changed is sent as it changes, a few times a second during a drag or while typing: the slides, decks and dividers that differ, and where they moved. The master orders every change and passes it on to the other mirrors. Two people never edit the same element: **selecting an element locks it** to whoever selected it, until they deselect it, leave the slide or disconnect. Nobody else can select, move, change or delete it meanwhile. Moving, duplicating or deleting a whole slide stays allowed; deleting it drops its locks.
 
-**Everyone shows who is where.** Each person (the master's too) has a name and a highlight color, set in Mirroring. The others' faces sit in the top bar beside the displays, and the master gets a toast when a mirror connects or leaves. A mirror's top bar shows the master's address instead of the playlist's name; its title and saved dot follow the master's. A slide open in someone's Edit tab has a border in the color of whoever there changed the playlist last, and their faces, overlapping when several are on it. A locked element is outlined in its holder's color, on the slide and in the element list. Each person tells the master the slide they have open and what they hold; if two take one element at once, whoever the master heard from first keeps it and the other lets go.
+**Everyone shows who is where.** Each person (the master's too) has a name and a highlight color, set in Mirroring. The others' faces sit in the top bar beside the displays, and the master gets a toast when a mirror connects or leaves. A mirror's top bar shows the master's address instead of the playlist's name; its title and saved dot follow the master's. A slide open in someone's Edit tab has a border in the color of whoever there changed the playlist last, and their faces, overlapping when several are on it. A locked element is outlined in its holder's color, on the slide and in the element list. Typing in a Reflow box holds that box the same way, and shows the typer on its slide; a held box can't be typed in, split or joined in Reflow. Each person tells the master the slide they have open and what they hold; if two take one element at once, whoever the master heard from first keeps it and the other lets go.
 
 **Undo undoes only your own changes:** someone else's change is applied to every undo and redo step too, so going back takes out only yours.
 
@@ -33,6 +33,6 @@
 
 ## Watch out
 
-- Locks are kept by the Edit tab. The Reflow tab and the Show tab's slide actions (themes, labels) don't check them yet.
+- Locks are kept by the Edit tab and the Reflow tab. The Show tab's slide actions (themes, labels) don't check them yet.
 
 - Anything that copies a slide or element must leave it to `retag_copies`, or two things share a name and changes go to the wrong one.

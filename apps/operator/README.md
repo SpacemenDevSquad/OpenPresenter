@@ -309,6 +309,7 @@ The sidebar's Playlist and Reflow tabs.
 | [`src/controller/playlist/list.rs`](src/controller/playlist/list.rs) | The Playlist tab: adding, moving and selecting presentations and dividers. |
 | [`src/controller/playlist/items.rs`](src/controller/playlist/items.rs) | The ⋯ menu of a presentation: rename, add to the library or remove. |
 | [`src/controller/playlist/reflow.rs`](src/controller/playlist/reflow.rs) | The Reflow tab: fixing the words of every slide as plain text. |
+| [`src/controller/playlist/reflow_rows.rs`](src/controller/playlist/reflow_rows.rs) | The Reflow tab's rows, one per text box, from the playlist. |
 
 ## `src/controller/settings/`
 

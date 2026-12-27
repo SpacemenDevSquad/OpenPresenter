@@ -11,13 +11,14 @@ use slint::ComponentHandle;
 use std::path::PathBuf;
 
 /// The tabs, as `Navigation.current-tab` numbers them.
-const SHOW_TAB: i32 = 0;
+pub(super) const SHOW_TAB: i32 = 0;
 const OVERLAYS_TAB: i32 = 2;
 const MACROS_TAB: i32 = 4;
 
 /// The Show sidebar's tabs, as `Navigation.sidebar-tab` numbers them.
 const LIBRARY_SIDEBAR: i32 = 0;
 const PLAYLIST_SIDEBAR: i32 = 1;
+pub(super) const REFLOW_SIDEBAR: i32 = 2;
 
 /// Said when a mirror tries to change what is live and may not.
 const NO_LIVE_CONTROL: &str = "Live control is off on the master";

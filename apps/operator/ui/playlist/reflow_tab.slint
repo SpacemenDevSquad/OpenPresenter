@@ -37,6 +37,7 @@ export component ReflowTab inherits VerticalLayout {
                 root.current = index;
                 Reflow.focused(index);
             }
+            typing(on) => { Reflow.typing(index, on); }
             cursor-moved(at) => {
                 root.current = index;
                 root.cursor = at;

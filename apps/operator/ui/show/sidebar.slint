@@ -7,6 +7,7 @@ import { Library } from "../library/library.slint";
 import { LibraryTab } from "../library/library_tab.slint";
 import { Mirroring } from "../mirroring/connect.slint";
 import { PlaylistTab } from "../playlist/playlist_tab.slint";
+import { Reflow } from "../playlist/reflow.slint";
 import { ReflowTab } from "../playlist/reflow_tab.slint";
 import { Panel } from "../theme/theme.slint";
 import { Navigation } from "../window/navigation.slint";
@@ -47,14 +48,20 @@ export component Sidebar inherits Panel {
                 icons: [root.list-icon, "M 12 6 C 9.5 4.5 6 4 3 4.5 L 3 18.5 C 6 18 9.5 18.5 12 20 C 14.5 18.5 18 18 21 18.5 L 21 4.5 C 18 4 14.5 4.5 12 6 Z M 12 6 L 12 20", root.reflow-icon];
                 // Shown in another order than their numbers.
                 current: [1, 0, 2][Navigation.sidebar-tab];
-                chosen(index) => { Navigation.sidebar-tab = [1, 0, 2][index]; }
+                chosen(index) => {
+                    Navigation.sidebar-tab = [1, 0, 2][index];
+                    Reflow.typing(-1, false);
+                }
             }
             // A mirror can't see its master's library (ADR-0024).
             if Mirroring.joined: Segments {
                 choices: ["Playlist", "Reflow"];
                 icons: [root.list-icon, root.reflow-icon];
                 current: Navigation.sidebar-tab == 2 ? 1 : 0;
-                chosen(index) => { Navigation.sidebar-tab = [1, 2][index]; }
+                chosen(index) => {
+                    Navigation.sidebar-tab = [1, 2][index];
+                    Reflow.typing(-1, false);
+                }
             }
             IconButton {
                 y: 3px;

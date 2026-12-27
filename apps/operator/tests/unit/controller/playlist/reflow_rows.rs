@@ -1,4 +1,4 @@
-use crate::controller::playlist::reflow::rows_for;
+use super::rows_for;
 use model::{Color, Item, Slide, SlideLabel, SlideSize};
 
 #[test]

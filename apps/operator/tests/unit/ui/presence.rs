@@ -2,8 +2,9 @@
 //! others' faces in the top bar, and networking held off while mirroring.
 
 use super::support::{wait, window};
-use crate::ui::{self, ItemData, PersonIcon, SlideData, ToastRow};
+use crate::ui::{self, ItemData, PersonIcon, ReflowRow, SlideData, ToastRow};
 use i_slint_backend_testing::{AccessibleRole, ElementHandle};
+use slint::platform::WindowEvent;
 use slint::{Color, ComponentHandle, ModelRc, VecModel};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -125,4 +126,46 @@ fn a_slide_someone_else_has_open_shows_their_face() {
         ElementHandle::find_by_accessible_label(&ui, "Sound Booth").count(),
         1
     );
+}
+
+#[test]
+fn a_reflow_box_someone_else_types_in_can_not_be_typed_in() {
+    let ui = window(1400.0, 900.0);
+    ui.global::<ui::Library>().set_open(true);
+    ui.global::<ui::Navigation>().set_sidebar_tab(2);
+    let row = |slide, held| ReflowRow {
+        slide,
+        first: true,
+        text: "Amazing grace".into(),
+        held,
+        held_color: Color::from_rgb_u8(0xF5, 0x9E, 0x0B),
+        ..Default::default()
+    };
+    let reflow = ui.global::<ui::Reflow>();
+    reflow.set_rows(Rc::new(VecModel::from(vec![row(0, true), row(1, false)])).into());
+    let edited = Rc::new(RefCell::new(Vec::new()));
+    let typing = Rc::new(RefCell::new(Vec::new()));
+    let note = edited.clone();
+    reflow.on_edited(move |row, _| note.borrow_mut().push(row));
+    let note = typing.clone();
+    reflow.on_typing(move |row, on| note.borrow_mut().push((row, on)));
+    ui.show().expect("shows");
+    let type_x_in = |row| {
+        reflow.set_focus_row(row);
+        reflow.set_focus_serial(reflow.get_focus_serial() + 1);
+        wait(50);
+        for event in [
+            WindowEvent::KeyPressed { text: "x".into() },
+            WindowEvent::KeyReleased { text: "x".into() },
+        ] {
+            ui.window().dispatch_event(event);
+        }
+        wait(50);
+    };
+    type_x_in(0);
+    assert!(edited.borrow().is_empty(), "the held box took typing");
+    type_x_in(1);
+    assert_eq!(*edited.borrow(), [1]);
+    // Typing there is told, so the box is held for the others.
+    assert!(typing.borrow().contains(&(1, true)));
 }
