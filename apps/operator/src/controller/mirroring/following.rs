@@ -44,6 +44,7 @@ impl Controller {
                 media,
                 live,
             } => {
+                self.forget_inputs();
                 self.welcomed(you, name, &mut playlist, &tags, media, live);
                 self.unsaved = unsaved;
                 self.show_title();
@@ -77,6 +78,8 @@ impl Controller {
                 height,
                 rgba,
             } => self.master_prop_picture(id, width, height, &rgba),
+            ToMirror::Inputs(inputs) => self.master_inputs(inputs),
+            ToMirror::Preview { number, frame } => self.master_preview(number, frame),
             ToMirror::Title { name, unsaved } => {
                 if self.is_mirror() {
                     self.import_name = Some(name);
@@ -202,6 +205,7 @@ impl Controller {
             return;
         };
         joined.client.disconnect();
+        self.forget_inputs();
         let Some(set_aside) = joined.set_aside else {
             return;
         };

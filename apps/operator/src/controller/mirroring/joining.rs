@@ -44,6 +44,10 @@ pub(crate) struct Joined {
     pub(super) prop_pictures: std::collections::HashMap<i64, slint::Image>,
     /// The master lets this mirror change what is live.
     pub(super) live_control: bool,
+    /// The master's displays, as last listed for a Live Input.
+    pub(super) displays: Vec<super::wire::MasterDisplay>,
+    /// The preview asked of the master, and its number.
+    pub(super) preview: std::cell::RefCell<Option<(u64, super::wire::PreviewWish)>>,
 }
 
 impl Joined {
@@ -194,6 +198,8 @@ impl Controller {
                     quick: Default::default(),
                     prop_pictures: Default::default(),
                     live_control: true,
+                    displays: Vec::new(),
+                    preview: Default::default(),
                 });
                 self.show_joining("Connecting…", true);
             }

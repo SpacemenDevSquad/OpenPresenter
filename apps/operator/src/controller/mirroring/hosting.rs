@@ -15,6 +15,8 @@ pub(crate) struct Hosting {
     pub(crate) pairing: Vec<Pairing>,
     /// Mirrors signed in.
     pub(crate) mirrors: Vec<Mirror>,
+    /// Live Input previews running for mirrors, by connection.
+    pub(crate) previews: std::collections::HashMap<u64, super::live_inputs::MirrorPreview>,
 }
 
 /// A mirror pairing.
@@ -94,6 +96,7 @@ impl Controller {
                     .iter()
                     .position(|mirror| mirror.connection == connection)
                     .map(|index| mirrors.remove(index));
+                self.mirroring.hosting.previews.remove(&connection);
                 if let Some(left) = left {
                     self.show_toast(format!("{} left", left.person.name));
                 }
@@ -195,6 +198,10 @@ impl Controller {
                 total,
                 bytes,
             } => self.video_part(connection, media, offset, total, bytes),
+            ToMaster::ListInputs => self.list_inputs_for(connection),
+            ToMaster::Preview { number, wish } => {
+                self.mirror_wants_preview(connection, number, wish);
+            }
             ToMaster::Save => {
                 // A playlist never saved is saved from the master, which
                 // asks where.
@@ -287,6 +294,7 @@ impl Controller {
         let hosting = &mut self.mirroring.hosting;
         hosting.pairing.clear();
         hosting.mirrors.clear();
+        hosting.previews.clear();
         self.stop_receiving_from(None);
         if self.mirroring.joined.is_none() {
             self.stop_baseline();

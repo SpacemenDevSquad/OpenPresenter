@@ -22,6 +22,8 @@
 
 **Live control** can be taken from mirrors: with "Allow mirrored users to control live slides" off (it starts on), the master ignores every live change from them, slides, clear, black and the quick menu alike, and a mirror that tries says so in a toast. Editing stays allowed.
 
+**Live Inputs** on a mirror play on the master, so their Source menus list the master's cameras, sound inputs and displays, asked for each time one is selected. The preview is the master's too: the master opens the source and sends a small JPEG (320 pixels wide) five times a second, and the sound's level ten times a second, only while the mirror has that Live Input selected in Edit. It is for checking what comes in, not for an audience, so it is kept light on the network.
+
 **What a mirror does live** goes through the same `Command`s as the master's buttons: the mirror's link hands them to the master instead of its own output engine, and the master does only slide changes, clear, black, taking props off and pausing or seeking media. The whole playlist is never sent that way, only as changes.
 
 ## Why not
@@ -29,6 +31,7 @@
 - **Merging keystrokes, as shared documents do:** far more work, and probably a dependency. Locking elements means two people never type in the same box.
 - **Tags saved in files:** a file-format change; every playlist and library from earlier builds would stop opening.
 - **Sending the whole playlist on every change:** fine for a playlist of text, too slow with pictures on every slide.
+- **Streaming the preview as video:** smoother, but far more work and bandwidth for a picture only checked at a glance.
 - **Finding masters automatically (mDNS):** a later step; typing the address needs no dependency.
 
 ## Watch out

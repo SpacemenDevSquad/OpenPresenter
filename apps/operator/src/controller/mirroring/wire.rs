@@ -4,7 +4,7 @@
 //! sent.
 
 use super::changes::Change;
-use model::{MediaId, Presentation, StoredImage, StoredMedia, Tag};
+use model::{InputDevice, LiveKind, MediaId, Presentation, StoredImage, StoredMedia, Tag};
 use presentation_file::{PackedFont, PackedSound};
 use protocol::{Command, LiveState};
 use serde::{Deserialize, Serialize};
@@ -96,6 +96,11 @@ pub(crate) enum ToMirror {
     /// The playlist's name, and whether it has changes not yet saved,
     /// whenever the master's title shows something new.
     Title { name: String, unsaved: bool },
+    /// The master's cameras, sound inputs and displays, as asked for.
+    Inputs(MasterInputs),
+    /// A moment of the Live Input preview the mirror asked for by
+    /// `number`.
+    Preview { number: u64, frame: PreviewFrame },
 }
 
 /// What a mirror sends the master.
@@ -126,6 +131,52 @@ pub(crate) enum ToMaster {
         total: u64,
         bytes: Vec<u8>,
     },
+    /// Send the master's cameras, sound inputs and displays: a Live
+    /// Input chooses from them, since it plays on the master.
+    ListInputs,
+    /// Preview this source of the master's (`None`: stop), numbered so
+    /// that what comes from an earlier one can be told apart.
+    Preview {
+        number: u64,
+        wish: Option<PreviewWish>,
+    },
+}
+
+/// The master's cameras, sound inputs and displays (ADR-0024).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct MasterInputs {
+    pub(crate) cameras: Vec<InputDevice>,
+    pub(crate) sounds: Vec<InputDevice>,
+    pub(crate) displays: Vec<MasterDisplay>,
+}
+
+/// One of the master's connected displays.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct MasterDisplay {
+    pub(crate) device: InputDevice,
+    /// The master outputs to it.
+    pub(crate) output: bool,
+}
+
+/// A source of the master's for a Live Input's preview.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct PreviewWish {
+    pub(crate) kind: LiveKind,
+    /// The camera's, sound input's or display's id.
+    pub(crate) id: String,
+    /// A display's pointer shows.
+    pub(crate) pointer: bool,
+}
+
+/// A moment of a preview on the master, a few times a second.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) enum PreviewFrame {
+    /// A picture, as a small JPEG.
+    Picture(Vec<u8>),
+    /// How loud the sound is, from 0 (silent) to 255.
+    Level(u8),
+    /// The source isn't connected on the master.
+    Unavailable,
 }
 
 /// The master's quick menu (ADR-0024): its pinned macros, props and

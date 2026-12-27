@@ -31,6 +31,9 @@ macros.workspace = true
 # the master's and mirrors' operators say to each other (ADR-0024).
 postcard.workspace = true
 serde.workspace = true
+# The small JPEG pictures of a Live Input's preview a master sends its
+# mirrors (ADR-0024).
+image.workspace = true
 # `unstable-winit-030`: files dropped on the window (ADR-0006).
 # `unstable-fontique-012`: the bundled fonts for the font picker, from the
 # shared fonts folder instead of a second copy (ADR-0002).

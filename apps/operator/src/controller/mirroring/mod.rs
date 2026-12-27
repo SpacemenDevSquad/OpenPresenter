@@ -9,6 +9,7 @@ mod computer_name;
 mod following;
 pub(crate) mod hosting;
 pub(crate) mod joining;
+mod live_inputs;
 mod locks;
 mod media;
 pub(crate) mod people;

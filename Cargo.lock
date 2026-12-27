@@ -4433,6 +4433,7 @@ dependencies = [
  "dialogs",
  "global-hotkey",
  "i-slint-backend-testing",
+ "image",
  "import-pptx",
  "import-propresenter",
  "import-text",

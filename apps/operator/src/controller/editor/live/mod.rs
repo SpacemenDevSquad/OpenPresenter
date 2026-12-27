@@ -8,7 +8,8 @@
 //! are made on a background thread each time a Live Input is selected, and
 //! the menu fills in when they arrive. The displays are the ones the output
 //! engine reports. A chosen source that isn't plugged in stays in its menu,
-//! marked so.
+//! marked so. On a mirror, the devices and preview are the master's
+//! (`mirroring::live_inputs`, ADR-0024).
 
 pub(crate) mod inputs;
 pub(crate) mod wave;
@@ -71,7 +72,12 @@ impl Controller {
         }
         self.fill_live_section(&live);
         if !self.editor.inputs_listed.replace(true) {
-            list_inputs();
+            // A mirror's Live Inputs play on the master: its devices count.
+            if self.is_mirror() {
+                self.ask_master_for_inputs();
+            } else {
+                list_inputs(|controller, inputs| controller.live_inputs_listed(inputs));
+            }
         }
     }
 
@@ -131,6 +137,10 @@ impl Controller {
     /// Runs the preview of the one Live Input selected, if it has a source
     /// and the Edit or Overlays tab is open; stops it otherwise (ADR-0013).
     fn update_live_preview(&self, live: &[LiveInputBox]) {
+        if self.is_mirror() {
+            self.ask_master_for_preview(live);
+            return;
+        }
         let wanted = match live {
             [one] if self.editor.editor_open.get() => self.preview_source(one),
             _ => None,
@@ -144,17 +154,7 @@ impl Controller {
         if current == wanted {
             return;
         }
-        // The old one lets go of its source first.
-        *self.editor.live_preview.borrow_mut() = None;
-        let serial = self.editor.preview_serial.get() + 1;
-        self.editor.preview_serial.set(serial);
-        self.editor.wave.set((0.0, 0.0));
-        if let Some(ui) = self.ui.upgrade() {
-            let editor = ui.global::<Editor>();
-            editor.set_has_live_preview(false);
-            editor.set_live_preview_missing(false);
-            editor.set_live_wave(wave_path(0.0, 0.0, self.editor.wave_width.get()).into());
-        }
+        let serial = self.clear_live_preview();
         let Some(source) = wanted else {
             return;
         };
@@ -169,23 +169,51 @@ impl Controller {
         }
     }
 
+    /// Stops the preview, and shows none until the next one's first
+    /// picture or sound; gives the next one's serial.
+    pub(crate) fn clear_live_preview(&self) -> u64 {
+        // The old one lets go of its source first.
+        *self.editor.live_preview.borrow_mut() = None;
+        let serial = self.editor.preview_serial.get() + 1;
+        self.editor.preview_serial.set(serial);
+        self.editor.wave.set((0.0, 0.0));
+        if let Some(ui) = self.ui.upgrade() {
+            let editor = ui.global::<Editor>();
+            editor.set_has_live_preview(false);
+            editor.set_live_preview_missing(false);
+            editor.set_live_wave(wave_path(0.0, 0.0, self.editor.wave_width.get()).into());
+        }
+        serial
+    }
+
     /// What the preview of `live` shows: its camera, display or sound
     /// input; `None` without a source (or a display that isn't connected).
     fn preview_source(&self, live: &LiveInputBox) -> Option<media::PreviewSource> {
         let source = live.source.as_ref()?;
-        match live.kind {
-            LiveKind::Video => Some(media::PreviewSource::Camera(source.id.clone())),
-            LiveKind::Audio => Some(media::PreviewSource::Sound(source.id.clone())),
+        self.preview_source_for(live.kind, &source.id, live.show_pointer)
+    }
+
+    /// What previewing this computer's source `id` of `kind` shows, the
+    /// pointer too if `pointer`.
+    pub(crate) fn preview_source_for(
+        &self,
+        kind: LiveKind,
+        id: &str,
+        pointer: bool,
+    ) -> Option<media::PreviewSource> {
+        match kind {
+            LiveKind::Video => Some(media::PreviewSource::Camera(id.to_owned())),
+            LiveKind::Audio => Some(media::PreviewSource::Sound(id.to_owned())),
             LiveKind::Display => {
                 let spot = self
                     .displays
                     .iter()
-                    .find(|display| display.label == source.id)?
+                    .find(|display| display.label == id)?
                     .capture?;
                 Some(media::PreviewSource::Screen {
                     index: spot.index,
                     rect: (spot.x, spot.y, spot.width, spot.height),
-                    pointer: live.show_pointer,
+                    pointer,
                 })
             }
             LiveKind::None => None,
@@ -261,8 +289,14 @@ impl Controller {
     }
 
     /// The connected displays, by label (what the output engine finds them
-    /// by, and what they are called here).
-    fn display_sources(&self) -> Vec<InputDevice> {
+    /// by, and what they are called here); a mirror's are the master's.
+    pub(crate) fn display_sources(&self) -> Vec<InputDevice> {
+        if let Some(displays) = self.master_displays() {
+            return displays
+                .iter()
+                .map(|display| display.device.clone())
+                .collect();
+        }
         self.displays
             .iter()
             .filter(|display| display.connected)
@@ -275,8 +309,14 @@ impl Controller {
             .collect()
     }
 
-    /// True if OpenPresenter outputs to the display labeled `label`.
-    fn is_output_display(&self, label: &str) -> bool {
+    /// True if OpenPresenter (the master's, on a mirror) outputs to the
+    /// display labeled `label`.
+    pub(crate) fn is_output_display(&self, label: &str) -> bool {
+        if let Some(displays) = self.master_displays() {
+            return displays
+                .iter()
+                .any(|display| display.output && display.device.id == label);
+        }
         self.displays
             .iter()
             .any(|display| display.label == label && (display.added || display.has_output))

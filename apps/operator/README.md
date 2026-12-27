@@ -237,6 +237,7 @@ Mirroring (ADR-0024): other OpenPresenters editing this one's playlist live, or 
 | [`src/controller/mirroring/presence.rs`](src/controller/mirroring/presence.rs) | Who else is editing: their faces in the top bar and on the slides they have open, in the color of whoever there edited last. |
 | [`src/controller/mirroring/quick.rs`](src/controller/mirroring/quick.rs) | The master's pinned macros, props and timers on its mirrors, and their presses run on the master. |
 | [`src/controller/mirroring/locks.rs`](src/controller/mirroring/locks.rs) | Who holds which elements: telling the others, letting go of one the master gave someone else, and which can't be selected here. |
+| [`src/controller/mirroring/live_inputs.rs`](src/controller/mirroring/live_inputs.rs) | A mirror's Live Inputs: the master's devices to choose from, and the master's preview of one, five small pictures a second. |
 | [`src/controller/mirroring/computer_name.rs`](src/controller/mirroring/computer_name.rs) | The computer's name, which a person's name starts as. |
 
 ## `src/controller/media/`
