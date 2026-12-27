@@ -78,6 +78,9 @@ pub(crate) enum ToMirror {
     Live(LiveState),
     /// Who is editing, and where.
     People(Vec<Person>),
+    /// Whether this mirror may change what is live (slides, clear, black,
+    /// the quick menu), on signing in and whenever it changes.
+    LiveControl(bool),
     /// The master's quick menu, whenever it changes.
     Quick(QuickMenu),
     /// A prop's picture for the quick menu, as `0xRRGGBBAA` bytes.

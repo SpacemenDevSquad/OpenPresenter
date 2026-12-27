@@ -18,6 +18,8 @@ const ALLOW_NEW_SETTING: &str = "mirroring.allow_new";
 const REQUIRE_PASSWORD_SETTING: &str = "mirroring.require_password";
 /// What a new mirror must give to pair, as typed.
 const PASSWORD_SETTING: &str = "mirroring.password";
+/// "false" while mirrors may not change what is live; on otherwise.
+const LIVE_CONTROL_SETTING: &str = "mirroring.live_control";
 /// The paired mirrors: a line each, the secret and the name with a tab
 /// between (names never hold tabs or line breaks, `network::clean_name`).
 const DEVICES_SETTING: &str = "mirroring.devices";
@@ -62,6 +64,19 @@ impl Controller {
             require_password: self.setting_on(REQUIRE_PASSWORD_SETTING),
             password: self.text_setting(PASSWORD_SETTING),
         }
+    }
+
+    /// Whether mirrors may change what is live: slides, clear, black and
+    /// the quick menu.
+    pub(crate) fn mirrors_control_live(&self) -> bool {
+        self.text_setting(LIVE_CONTROL_SETTING) != "false"
+    }
+
+    /// "Allow mirrored users to control live slides".
+    pub fn set_mirrors_control_live(&mut self, on: bool) {
+        self.save_setting(LIVE_CONTROL_SETTING, if on { "true" } else { "false" });
+        self.send_live_control(None);
+        self.show_mirroring_settings();
     }
 
     /// The paired mirrors.
@@ -191,6 +206,7 @@ impl Controller {
         settings.set_allow_new(saved.allow_new_devices);
         settings.set_require_password(saved.require_password);
         settings.set_password(saved.password.into());
+        settings.set_live_control(self.mirrors_control_live());
         settings.set_your_name(self.person_name().into());
         settings.set_your_color(self.person_color());
         settings.set_palette(Rc::new(VecModel::from(PALETTE.to_vec())).into());

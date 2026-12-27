@@ -148,6 +148,7 @@ impl Controller {
             self.send_to_mirror(connection, bytes);
         }
         self.send_people();
+        self.send_live_control(Some(connection));
         self.send_quick_menu();
     }
 
@@ -188,7 +189,6 @@ impl Controller {
             ToMaster::Holding { slide, elements } => {
                 self.mirror_holds(connection, slide, elements);
             }
-            ToMaster::Quick(action) => self.mirror_pressed(action),
             ToMaster::VideoPart {
                 media,
                 offset,
@@ -202,6 +202,10 @@ impl Controller {
                     self.file_save();
                 }
             }
+            ToMaster::Command(_) | ToMaster::Quick(_) if !self.mirrors_control_live() => {
+                tracing::info!("a mirror asked to change what is live, which is off");
+            }
+            ToMaster::Quick(action) => self.mirror_pressed(action),
             ToMaster::Command(command) if mirror_may(&command) => {
                 self.send_edits();
                 self.link.send(command);
@@ -264,6 +268,18 @@ impl Controller {
         }
         self.send_people();
         self.show_presence();
+    }
+
+    /// Tells mirror `connection` (every mirror for `None`) whether it may
+    /// change what is live.
+    pub(super) fn send_live_control(&self, connection: Option<u64>) {
+        let Some(bytes) = wire::encode(&ToMirror::LiveControl(self.mirrors_control_live())) else {
+            return;
+        };
+        match connection {
+            Some(connection) => self.send_to_mirror(connection, bytes),
+            None => self.send_to_mirrors(&bytes, None),
+        }
     }
 
     /// Networking stopped: every mirror is gone.

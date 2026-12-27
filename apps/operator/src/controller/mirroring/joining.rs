@@ -42,6 +42,8 @@ pub(crate) struct Joined {
     /// The master's quick menu, and its props' pictures by id.
     pub(super) quick: super::wire::QuickMenu,
     pub(super) prop_pictures: std::collections::HashMap<i64, slint::Image>,
+    /// The master lets this mirror change what is live.
+    pub(super) live_control: bool,
 }
 
 impl Joined {
@@ -191,6 +193,7 @@ impl Controller {
                     set_aside: None,
                     quick: Default::default(),
                     prop_pictures: Default::default(),
+                    live_control: true,
                 });
                 self.show_joining("Connecting…", true);
             }

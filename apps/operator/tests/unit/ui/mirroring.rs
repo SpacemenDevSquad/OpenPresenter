@@ -151,3 +151,24 @@ fn a_mirror_uses_the_master_s_timers_but_makes_none() {
     wait(50);
     assert_eq!(buttons_named(&ui, "New Timer"), 0);
 }
+
+#[test]
+fn live_control_for_mirrors_is_switched_in_its_section() {
+    let ui = open_settings();
+    let settings = ui.global::<ui::MirroringSettings>();
+    settings.set_live_control(true);
+    let heard = Rc::new(RefCell::new(Vec::new()));
+    let note = heard.clone();
+    settings.on_set_live_control(move |on| note.borrow_mut().push(on));
+    ui.show().expect("shows");
+    wait(50);
+    in_section(
+        &ui,
+        "MirroringOptions",
+        AccessibleRole::Checkbox,
+        "Allow mirrored users to control live slides",
+    )
+    .invoke_accessible_default_action();
+    wait(20);
+    assert_eq!(*heard.borrow(), [false]);
+}

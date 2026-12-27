@@ -19,6 +19,9 @@ const MACROS_TAB: i32 = 4;
 const LIBRARY_SIDEBAR: i32 = 0;
 const PLAYLIST_SIDEBAR: i32 = 1;
 
+/// Said when a mirror tries to change what is live and may not.
+const NO_LIVE_CONTROL: &str = "Live control is off on the master";
+
 /// This OpenPresenter's own playlist while it mirrors another.
 pub(crate) struct SetAside {
     file: Option<PathBuf>,
@@ -61,6 +64,11 @@ impl Controller {
                 self.show_presence();
             }
             ToMirror::Quick(menu) => self.master_quick(menu),
+            ToMirror::LiveControl(allowed) => {
+                if let Some(joined) = &mut self.mirroring.joined {
+                    joined.live_control = allowed;
+                }
+            }
             ToMirror::SendVideo { id, offset } => self.master_wants_video(&id, offset),
             ToMirror::PropPicture {
                 id,
@@ -141,11 +149,29 @@ impl Controller {
         ) {
             return;
         }
+        if !self.may_control_live() {
+            return;
+        }
         // The slide clicked must be where the master has it too.
         self.send_edits();
         if let Some(joined) = &self.mirroring.joined {
             joined.send(&ToMaster::Command(command));
         }
+    }
+
+    /// Whether the master lets this mirror change what is live; if not,
+    /// a toast says so (once while it shows).
+    pub(super) fn may_control_live(&mut self) -> bool {
+        if self
+            .mirroring
+            .joined
+            .as_ref()
+            .is_none_or(|joined| joined.live_control)
+        {
+            return true;
+        }
+        self.show_toast_once(NO_LIVE_CONTROL);
+        false
     }
 
     /// File → Save on a mirror: the master saves.

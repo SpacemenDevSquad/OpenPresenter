@@ -13,6 +13,7 @@ export global MirroringSettings {
     in-out property <bool> allow-new;
     in-out property <bool> require-password;
     in-out property <string> password;
+    in-out property <bool> live-control;
     // This person's name and highlight color, and the colors to pick
     // from.
     in-out property <string> your-name;
@@ -24,6 +25,7 @@ export global MirroringSettings {
     callback set-allow-new(bool);
     callback set-require-password(bool);
     callback set-password(string);
+    callback set-live-control(bool);
     callback set-your-name(string);
     callback set-your-color(color);
     callback remove-device(int);
@@ -104,6 +106,11 @@ export component MirroringOptions inherits VerticalLayout {
         enabled: MirroringSettings.allow-new;
         checked <=> MirroringSettings.require-password;
         toggled => { MirroringSettings.set-require-password(self.checked); }
+    }
+    CheckBox {
+        text: "Allow mirrored users to control live slides";
+        checked <=> MirroringSettings.live-control;
+        toggled => { MirroringSettings.set-live-control(self.checked); }
     }
     if MirroringSettings.require-password: Labeled {
         label: "Password";

@@ -30,6 +30,13 @@ impl Controller {
         self.show_toasts();
     }
 
+    /// Shows `text` for a while, unless it already shows.
+    pub(crate) fn show_toast_once(&mut self, text: &str) {
+        if !self.toasts.shown.iter().any(|(_, shown)| shown == text) {
+            self.show_toast(text.to_owned());
+        }
+    }
+
     /// A toast's X, or its time is up.
     pub fn dismiss_toast(&mut self, id: i32) {
         let before = self.toasts.shown.len();

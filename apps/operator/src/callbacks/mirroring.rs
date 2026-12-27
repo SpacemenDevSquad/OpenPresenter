@@ -11,6 +11,7 @@ pub(super) fn connect(ui: &AppWindow) {
     settings.on_set_allowed(|on| with_controller(|c| c.set_mirroring_allowed(on)));
     settings.on_set_allow_new(|on| with_controller(|c| c.set_allow_new_mirrors(on)));
     settings.on_set_require_password(|on| with_controller(|c| c.set_require_mirror_password(on)));
+    settings.on_set_live_control(|on| with_controller(|c| c.set_mirrors_control_live(on)));
     settings.on_set_password(|text| with_controller(|c| c.set_mirror_password_text(&text)));
     settings.on_set_your_name(|text| with_controller(|c| c.set_person_name(&text)));
     settings.on_set_your_color(|color| with_controller(|c| c.set_person_color(color)));

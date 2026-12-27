@@ -198,15 +198,16 @@ impl Controller {
     /// master for. True if this is a mirror, which then does nothing
     /// itself.
     pub(crate) fn quick_on_master(
-        &self,
+        &mut self,
         pick: impl FnOnce(&QuickMenu) -> Option<QuickAction>,
     ) -> bool {
-        let Some(joined) = self
-            .mirroring
-            .joined
-            .as_ref()
-            .filter(|joined| joined.welcomed())
-        else {
+        if !self.is_mirror() {
+            return false;
+        }
+        if !self.may_control_live() {
+            return true;
+        }
+        let Some(joined) = &self.mirroring.joined else {
             return false;
         };
         if let Some(action) = pick(&joined.quick) {

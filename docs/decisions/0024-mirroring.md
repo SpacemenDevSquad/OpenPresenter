@@ -20,6 +20,8 @@
 
 **The quick menu** on a mirror is the master's: the master sends its pinned macros, props (with their pictures) and timers whenever they change, and a press goes back as what it wants (run, on or off, start or stop, reset), done as a Controller's press would be (0023). A mirror can't make, change or delete them; its own timers wait until mirroring ends.
 
+**Live control** can be taken from mirrors: with "Allow mirrored users to control live slides" off (it starts on), the master ignores every live change from them, slides, clear, black and the quick menu alike, and a mirror that tries says so in a toast. Editing stays allowed.
+
 **What a mirror does live** goes through the same `Command`s as the master's buttons: the mirror's link hands them to the master instead of its own output engine, and the master does only slide changes, clear, black, taking props off and pausing or seeking media. The whole playlist is never sent that way, only as changes.
 
 ## Why not
