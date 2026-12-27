@@ -58,7 +58,7 @@ impl Controller {
                 if let Some(joined) = &mut self.mirroring.joined {
                     joined.people = people;
                 }
-                self.show_people();
+                self.show_presence();
             }
             ToMirror::Title { name, unsaved } => {
                 if self.is_mirror() {
@@ -116,6 +116,7 @@ impl Controller {
         self.editor_refresh();
         self.show_live();
         self.person_changed();
+        self.holding_may_have_changed();
         self.show_mirroring_role();
         if let Some(ui) = self.ui.upgrade() {
             ui.global::<ui::Mirroring>().set_dialog_open(false);
@@ -155,7 +156,7 @@ impl Controller {
     pub(super) fn leave_master(&mut self) {
         self.drop_master();
         self.resume_network();
-        self.show_people();
+        self.show_presence();
     }
 
     /// Disconnects from the master, if connected, and brings this

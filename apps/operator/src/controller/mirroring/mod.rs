@@ -9,10 +9,11 @@ mod computer_name;
 mod following;
 pub(crate) mod hosting;
 pub(crate) mod joining;
+mod locks;
 mod media;
 pub(crate) mod people;
 mod place;
-mod presence;
+pub(crate) mod presence;
 pub(crate) mod settings;
 pub(crate) mod wire;
 
@@ -41,6 +42,15 @@ pub(crate) struct MirroringState {
     known_media: HashSet<String>,
     /// Counts connections to masters, to ignore an earlier one's news.
     joining_serial: u64,
+    /// What this person has open in Edit and holds, as last told.
+    holding: locks::Holding,
+    /// Telling the others what this person holds is on its way.
+    holding_pending: std::cell::Cell<bool>,
+    /// The master's count of edits, for each person's `last_edit`; the
+    /// master's own last edit; and who edited last (a person's id).
+    edit_count: u64,
+    own_last_edit: u64,
+    last_editor: Option<u64>,
 }
 
 impl Controller {
@@ -51,6 +61,11 @@ impl Controller {
             .joined
             .as_ref()
             .is_some_and(joining::Joined::welcomed)
+    }
+
+    /// True while others edit the playlist with this person.
+    pub(crate) fn mirroring_active(&self) -> bool {
+        self.mirroring.baseline.is_some()
     }
 
     /// The playlist was edited here: sends the change a moment from now.
@@ -80,8 +95,11 @@ impl Controller {
         let media = self.media_to_share();
         if let Some(joined) = &self.mirroring.joined {
             joined.send(&ToMaster::Change { change, media });
-        } else if let Some(bytes) = wire::encode(&ToMirror::Change { change, media }) {
-            self.send_to_mirrors(&bytes, None);
+        } else {
+            if let Some(bytes) = wire::encode(&ToMirror::Change { change, media }) {
+                self.send_to_mirrors(&bytes, None);
+            }
+            self.note_edit(0);
         }
     }
 
@@ -119,5 +137,8 @@ impl Controller {
         self.mirroring.sync_timer.stop();
         self.mirroring.baseline = None;
         self.mirroring.known_media.clear();
+        self.mirroring.holding = Default::default();
+        self.mirroring.last_editor = None;
+        self.show_presence();
     }
 }

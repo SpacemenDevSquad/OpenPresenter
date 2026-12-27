@@ -50,6 +50,9 @@ component ElementRow inherits Rectangle {
     background: root.element.selected ? Theme.outline.with-alpha(0.25) : touch.has-hover ? Theme.hover : transparent;
     animate background { duration: Theme.fade; easing: ease-out; }
     border-radius: 4px;
+    // Someone else's (ADR-0024): outlined in their color.
+    border-width: root.element.held ? 1.5px : 0px;
+    border-color: root.element.held-color;
     HorizontalLayout {
         padding-left: 8px;
         padding-right: 8px;
@@ -137,8 +140,9 @@ export component ElementList inherits Rectangle {
             count: element-scroll.count;
             eye-clicked => { Editor.toggle-hidden(self.element-index); }
             chosen(add) => {
-                // A hidden element can't be selected (ADR-0005).
-                if (self.element.hidden) {
+                // A hidden element can't be selected (ADR-0005), nor
+                // one someone else holds (ADR-0024).
+                if (self.element.hidden || self.element.held) {
                     return;
                 }
                 if (Editor.typing >= 0) {

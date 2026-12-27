@@ -12,8 +12,11 @@ impl Controller {
     pub fn editor_select_element(&mut self, index: i32) {
         self.editor.line_points.1.clear();
         let count = self.editor_slide().map_or(0, |slide| slide.elements.len());
-        // A hidden element can't be selected (ADR-0005).
-        if usize::try_from(index).is_ok_and(|index| self.element_hidden(index)) {
+        // A hidden element can't be selected (ADR-0005), nor one someone
+        // else holds (ADR-0024).
+        if usize::try_from(index)
+            .is_ok_and(|index| self.element_hidden(index) || self.element_held(index).is_some())
+        {
             return;
         }
         match usize::try_from(index).ok().filter(|index| *index < count) {
@@ -30,7 +33,7 @@ impl Controller {
     pub fn editor_toggle_element(&mut self, index: usize) {
         self.editor.line_points.1.clear();
         let count = self.editor_slide().map_or(0, |slide| slide.elements.len());
-        if index >= count || self.element_hidden(index) {
+        if index >= count || self.element_hidden(index) || self.element_held(index).is_some() {
             return;
         }
         match self
@@ -59,7 +62,11 @@ impl Controller {
         let Some(slide) = self.editor_slide() else {
             return;
         };
-        let touched = elements_touching(slide, (x1.min(x2), y1.min(y2), x1.max(x2), y1.max(y2)));
+        let touched: Vec<usize> =
+            elements_touching(slide, (x1.min(x2), y1.min(y2), x1.max(x2), y1.max(y2)))
+                .into_iter()
+                .filter(|index| self.element_held(*index).is_none())
+                .collect();
         if !add {
             self.editor.selected.clear();
         }
@@ -79,13 +86,15 @@ impl Controller {
         self.editor.line_points.1.clear();
         let count = self.editor_slide().map_or(0, |slide| slide.elements.len());
         self.editor.selected = (0..count)
-            .filter(|index| !self.element_hidden(*index))
+            .filter(|index| !self.element_hidden(*index) && self.element_held(*index).is_none())
             .collect();
         self.show_editor_selection();
         self.show_editor_toolbar();
     }
 
     pub(crate) fn show_editor_selection(&self) {
+        // The others see what this person holds (ADR-0024).
+        self.holding_may_have_changed();
         if let Some(ui) = self.ui.upgrade() {
             let editor = ui.global::<Editor>();
             editor.set_selected_count(self.editor.selected.len() as i32);

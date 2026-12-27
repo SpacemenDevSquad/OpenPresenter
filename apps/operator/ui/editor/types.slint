@@ -84,6 +84,10 @@ export struct EditorElement {
     // Hidden with the element list's eye (ADR-0005): not drawn, and can't
     // be selected or moved.
     hidden: bool,
+    // Held by someone else while mirroring (ADR-0024): outlined in their
+    // color, and can't be selected, changed or deleted here.
+    held: bool,
+    held-color: color,
     // Lines only: their pieces, points and width in slide pixels.
     pieces: [LinePiece],
     points: [PointPlace],

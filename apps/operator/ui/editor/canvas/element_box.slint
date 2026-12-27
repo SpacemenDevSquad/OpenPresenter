@@ -31,8 +31,10 @@ export component ElementBox inherits Rectangle {
     // A hidden element (ADR-0005) shows nothing and
     // can't be clicked or moved.
     visible: !root.element.hidden;
-    border-width: root.element.kind == 12 ? 0px : root.element.selected ? 2px : 1px;
-    border-color: root.element.selected ? Theme.outline
+    // Someone else's (ADR-0024): outlined in their color.
+    border-width: root.element.kind == 12 ? 0px : root.element.selected || root.element.held ? 2px : 1px;
+    border-color: root.element.held ? root.element.held-color
+        : root.element.selected ? Theme.outline
         : touch.has-hover ? #FFFFFF70 : #FFFFFF30;
     animate border-color { duration: Theme.fade; easing: ease-out; }
 

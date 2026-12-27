@@ -255,6 +255,9 @@ impl Controller {
     pub fn editor_shown_changed(&mut self, open: bool) {
         self.editor.editor_open.set(open);
         self.show_live_section();
+        // The others see this person's slide only while Edit is open
+        // (ADR-0024).
+        self.holding_may_have_changed();
     }
 
     /// The connected displays, by label (what the output engine finds them

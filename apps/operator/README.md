@@ -233,7 +233,8 @@ Mirroring (ADR-0024): other OpenPresenters editing this one's playlist live, or 
 | [`src/controller/mirroring/following.rs`](src/controller/mirroring/following.rs) | A mirror following its master: its own playlist set aside and brought back, and live controls sent to the master. |
 | [`src/controller/mirroring/settings.rs`](src/controller/mirroring/settings.rs) | Settings → Connections → Mirroring: the switches, password, paired mirrors, and this person's name and color. |
 | [`src/controller/mirroring/people.rs`](src/controller/mirroring/people.rs) | The highlight colors to choose from, written and sent, and a person's initials. |
-| [`src/controller/mirroring/presence.rs`](src/controller/mirroring/presence.rs) | Who else is editing: their faces in the top bar. |
+| [`src/controller/mirroring/presence.rs`](src/controller/mirroring/presence.rs) | Who else is editing: their faces in the top bar and on the slides they have open, in the color of whoever there edited last. |
+| [`src/controller/mirroring/locks.rs`](src/controller/mirroring/locks.rs) | Who holds which elements: telling the others, letting go of one the master gave someone else, and which can't be selected here. |
 | [`src/controller/mirroring/computer_name.rs`](src/controller/mirroring/computer_name.rs) | The computer's name, which a person's name starts as. |
 
 ## `src/controller/media/`
@@ -357,7 +358,7 @@ How the window looks, written in Slint. These files only lay things out and repo
 |---|---|
 | [`ui/app.slint`](ui/app.slint) | The window: its menus, the screen that is open, and the dialogs over it. |
 | [`ui/mirroring/connect.slint`](ui/mirroring/connect.slint) | Connection → Mirror OpenPresenter Instance…: the master's address, the pairing code and password; whether this OpenPresenter is a mirror or has mirrors, and the others' faces. |
-| [`ui/mirroring/people.slint`](ui/mirroring/people.slint) | The others editing: overlapping circles in their colors with their initials. |
+| [`ui/mirroring/people.slint`](ui/mirroring/people.slint) | The others editing: overlapping circles in their colors with their initials, in the top bar and on slides. |
 | [`ui/images/`](ui/images/) | The two small patterns used as backgrounds. |
 
 ## `ui/window/`

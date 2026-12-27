@@ -127,7 +127,17 @@ impl Controller {
                             .unwrap_or_default()
                             .into(),
                         disabled: slide.disabled,
+                        editing: false,
+                        editing_color: slint::Color::default(),
+                        faces: ModelRc::default(),
                     };
+                    let mut data = data;
+                    if self.viewing.is_none() && self.mirroring_active() {
+                        let (faces, color) = self.slide_presence(slide.tag.raw());
+                        crate::controller::mirroring::presence::set_presence(
+                            &mut data, faces, color,
+                        );
+                    }
                     self.previews.request(previews::Job {
                         purpose: Purpose::Thumbnail {
                             version: self.version,

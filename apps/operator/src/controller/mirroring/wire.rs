@@ -19,8 +19,12 @@ pub(crate) struct Person {
     pub(crate) color: u32,
     /// The slide they have open in Edit, by its tag.
     pub(crate) slide: Option<u64>,
-    /// The elements they hold (selected), by their tags.
+    /// The elements they hold (selected), by their tags. Nobody else may
+    /// select, change or delete them.
     pub(crate) elements: Vec<u64>,
+    /// When they last changed the playlist, counted by the master: the
+    /// slide's highlight is the color of whoever on it changed it last.
+    pub(crate) last_edit: u64,
 }
 
 /// The pictures, sounds and fonts some slides need, as `.opp` files carry
@@ -74,6 +78,12 @@ pub(crate) enum ToMaster {
     Me { name: String, color: u32 },
     /// It changed the playlist.
     Change { change: Change, media: Media },
+    /// The slide it has open in Edit and the elements it holds, by their
+    /// tags, whenever they change.
+    Holding {
+        slide: Option<u64>,
+        elements: Vec<u64>,
+    },
     /// Save the playlist (File → Save on the mirror).
     Save,
     /// Do this live (a slide clicked, Next, black…), as the master's own

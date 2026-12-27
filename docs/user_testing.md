@@ -396,6 +396,8 @@ Two computers on one network, the same build on both: the master with Networking
 | The master gets a toast in the top right when a mirror connects and when it leaves; its X closes it, or it goes after 15 seconds | | | |
 | Both top bars show the others' faces (initials in their colors) beside the display dot; hover for the name | | | |
 | The mirror's top bar shows the master's address and port; its saved dot follows the master's, Save on the mirror included; opening another playlist on the master renames the mirror's | | | |
+| A slide open in the other computer's Edit tab has a border in their color and their face; with both on it, both faces overlap and the border takes the color of whoever edited last | | | |
+| An element selected on one computer is outlined in that person's color on the other, which can't select, drag, type into, hide or delete it; it frees up when they select something else, leave the slide or the Edit tab | | | |
 | While mirroring, the mirror's Networking switch is grayed out and says Off while mirroring, and comes back on after Stop Mirroring; the master's Mirror OpenPresenter Instance… is grayed out while a mirror is connected | | | |
 | A different version on either side is refused with "It runs another version of OpenPresenter." | | | |
 

@@ -101,6 +101,7 @@ impl Controller {
                     self.stop_baseline();
                 }
                 self.send_people();
+                self.show_presence();
             }
             MirrorEvent::Data { connection, bytes } => {
                 if let Some(message) = wire::decode::<ToMaster>(&bytes) {
@@ -117,6 +118,7 @@ impl Controller {
         // mirror starts where they are.
         self.send_edits();
         self.start_baseline();
+        self.holding_may_have_changed();
         tracing::info!(name, "a mirror signed in");
         self.show_toast(format!("{name} connected"));
         let person = Person {
@@ -125,6 +127,7 @@ impl Controller {
             color: 0,
             slide: None,
             elements: Vec::new(),
+            last_edit: 0,
         };
         let welcome = ToMirror::Welcome {
             you: person.id,
@@ -161,6 +164,7 @@ impl Controller {
                     mirror.person.color = color;
                 }
                 self.send_people();
+                self.show_presence();
             }
             ToMaster::Change { change, media } => {
                 // Passed on with the media it brought: the others may not
@@ -175,6 +179,10 @@ impl Controller {
                     self.send_to_mirrors(&bytes, Some(connection));
                 }
                 self.apply_others_change(&change, media);
+                self.note_edit(connection + 1);
+            }
+            ToMaster::Holding { slide, elements } => {
+                self.mirror_holds(connection, slide, elements);
             }
             ToMaster::Save => {
                 // A playlist never saved is saved from the master, which
@@ -191,6 +199,60 @@ impl Controller {
                 tracing::warn!(?command, "a mirror asked for something it may not do");
             }
         }
+    }
+
+    /// A mirror opened a slide or took elements. Elements someone else
+    /// already holds stay theirs.
+    fn mirror_holds(&mut self, connection: u64, slide: Option<u64>, elements: Vec<u64>) {
+        let taken: std::collections::HashSet<u64> = self
+            .mirroring
+            .hosting
+            .mirrors
+            .iter()
+            .filter(|mirror| mirror.connection != connection)
+            .flat_map(|mirror| mirror.person.elements.iter().copied())
+            .chain(self.mirroring.holding.1.iter().copied())
+            .collect();
+        let Some(mirror) = self
+            .mirroring
+            .hosting
+            .mirrors
+            .iter_mut()
+            .find(|mirror| mirror.connection == connection)
+        else {
+            return;
+        };
+        mirror.person.slide = slide;
+        mirror.person.elements = elements
+            .into_iter()
+            .filter(|tag| !taken.contains(tag))
+            .collect();
+        self.send_people();
+        self.show_presence();
+    }
+
+    /// Person `id` (0 for the master's) changed the playlist: their color
+    /// becomes the highlight of the slides they are on.
+    pub(super) fn note_edit(&mut self, id: u64) {
+        if self.mirroring.last_editor == Some(id) {
+            return;
+        }
+        self.mirroring.last_editor = Some(id);
+        self.mirroring.edit_count += 1;
+        let count = self.mirroring.edit_count;
+        if id == 0 {
+            self.mirroring.own_last_edit = count;
+        } else if let Some(mirror) = self
+            .mirroring
+            .hosting
+            .mirrors
+            .iter_mut()
+            .find(|mirror| mirror.connection + 1 == id)
+        {
+            mirror.person.last_edit = count;
+        }
+        self.send_people();
+        self.show_presence();
     }
 
     /// Networking stopped: every mirror is gone.
@@ -224,13 +286,15 @@ impl Controller {
     }
 
     /// Tells every mirror who is editing.
-    fn send_people(&self) {
+    pub(super) fn send_people(&self) {
+        let (slide, elements) = self.mirroring.holding.clone();
         let me = Person {
             id: 0,
             name: self.person_name(),
             color: super::people::color_to_number(self.person_color()),
-            slide: None,
-            elements: Vec::new(),
+            slide,
+            elements,
+            last_edit: self.mirroring.own_last_edit,
         };
         let people: Vec<Person> = std::iter::once(me)
             .chain(

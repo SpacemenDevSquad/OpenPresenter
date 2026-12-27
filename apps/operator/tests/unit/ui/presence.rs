@@ -2,9 +2,9 @@
 //! others' faces in the top bar, and networking held off while mirroring.
 
 use super::support::{wait, window};
-use crate::ui::{self, PersonIcon, ToastRow};
+use crate::ui::{self, ItemData, PersonIcon, SlideData, ToastRow};
 use i_slint_backend_testing::{AccessibleRole, ElementHandle};
-use slint::{Color, ComponentHandle, VecModel};
+use slint::{Color, ComponentHandle, ModelRc, VecModel};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -88,4 +88,41 @@ fn networking_can_not_be_switched_while_mirroring() {
     switch.invoke_accessible_default_action();
     wait(20);
     assert!(heard.borrow().is_empty());
+}
+
+#[test]
+fn a_slide_someone_else_has_open_shows_their_face() {
+    let ui = window(1400.0, 900.0);
+    let face = PersonIcon {
+        initials: "SB".into(),
+        name: "Sound Booth".into(),
+        color: Color::from_rgb_u8(0xF5, 0x9E, 0x0B),
+    };
+    let slides = vec![
+        SlideData {
+            number: 1,
+            ..Default::default()
+        },
+        SlideData {
+            index: 1,
+            number: 2,
+            editing: true,
+            editing_color: face.color,
+            faces: ModelRc::new(VecModel::from(vec![face])),
+            ..Default::default()
+        },
+    ];
+    let items = vec![ItemData {
+        title: "Amazing Grace".into(),
+        slides: ModelRc::new(VecModel::from(slides)),
+        ..Default::default()
+    }];
+    ui.global::<ui::Show>()
+        .set_items(ModelRc::new(VecModel::from(items)));
+    ui.show().expect("shows");
+    wait(50);
+    assert_eq!(
+        ElementHandle::find_by_accessible_label(&ui, "Sound Booth").count(),
+        1
+    );
 }

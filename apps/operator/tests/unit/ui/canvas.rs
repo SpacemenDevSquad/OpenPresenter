@@ -158,3 +158,20 @@ fn a_drag_moves_the_box_all_the_way() {
     canvas.release(52.0, 0.0);
     assert_eq!(canvas.heard(), [Heard::Move; 3], "then every step counts");
 }
+
+/// Someone else holds the box while mirroring (ADR-0024).
+#[test]
+fn a_box_someone_else_holds_can_not_be_typed_in_or_moved() {
+    let canvas = Canvas::new();
+    let elements = canvas.ui.global::<Editor>().get_elements();
+    let mut element = elements.row_data(0).expect("the box");
+    element.held = true;
+    elements.set_row_data(0, element);
+    canvas.wait(20);
+    canvas.click();
+    canvas.click();
+    canvas.press(0.0, 0.0);
+    canvas.go(50.0, 0.0);
+    canvas.release(50.0, 0.0);
+    assert_eq!(canvas.heard(), []);
+}

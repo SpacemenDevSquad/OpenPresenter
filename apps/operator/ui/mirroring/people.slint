@@ -10,8 +10,9 @@ export struct PersonIcon {
 
 component Face inherits Rectangle {
     in property <PersonIcon> person;
-    width: 22px;
-    height: 22px;
+    in property <length> size;
+    width: root.size;
+    height: root.size;
     border-radius: self.width / 2;
     background: root.person.color;
     // A ring in the bar's color keeps overlapping faces apart.
@@ -21,7 +22,7 @@ component Face inherits Rectangle {
     accessible-label: root.person.name;
     Text {
         text: root.person.initials;
-        font-size: 10px;
+        font-size: root.size * 0.45;
         font-weight: 700;
         // The palette is light: dark initials read best.
         color: #111111;
@@ -34,12 +35,14 @@ component Face inherits Rectangle {
 
 export component PeopleIcons inherits Rectangle {
     in property <[PersonIcon]> people;
+    in property <length> size: 22px;
     // Each face covers part of the one before it.
-    property <length> step: 15px;
-    width: root.people.length == 0 ? 0px : 22px + (root.people.length - 1) * root.step;
-    height: 22px;
+    property <length> step: root.size * 0.68;
+    width: root.people.length == 0 ? 0px : root.size + (root.people.length - 1) * root.step;
+    height: root.size;
     for person[index] in root.people: Face {
         x: index * root.step;
+        size: root.size;
         person: person;
     }
 }
