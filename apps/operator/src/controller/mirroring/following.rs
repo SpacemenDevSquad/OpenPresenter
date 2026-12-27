@@ -61,6 +61,7 @@ impl Controller {
                 self.show_presence();
             }
             ToMirror::Quick(menu) => self.master_quick(menu),
+            ToMirror::SendVideo { id, offset } => self.master_wants_video(&id, offset),
             ToMirror::PropPicture {
                 id,
                 width,

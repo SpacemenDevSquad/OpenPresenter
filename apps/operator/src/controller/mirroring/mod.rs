@@ -16,6 +16,7 @@ mod place;
 pub(crate) mod presence;
 mod quick;
 pub(crate) mod settings;
+mod videos;
 pub(crate) mod wire;
 
 use crate::controller::{Controller, with_controller_later};
@@ -52,6 +53,8 @@ pub(crate) struct MirroringState {
     edit_count: u64,
     own_last_edit: u64,
     last_editor: Option<u64>,
+    /// Video files coming from mirrors, by id.
+    receiving: std::collections::HashMap<String, videos::Receiving>,
     /// The quick menu as mirrors last saw it.
     quick_sent: std::cell::RefCell<Option<wire::QuickMenu>>,
 }

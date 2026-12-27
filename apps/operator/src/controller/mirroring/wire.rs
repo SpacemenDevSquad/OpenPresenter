@@ -4,7 +4,7 @@
 //! sent.
 
 use super::changes::Change;
-use model::{Presentation, StoredImage, Tag};
+use model::{MediaId, Presentation, StoredImage, StoredMedia, Tag};
 use presentation_file::{PackedFont, PackedSound};
 use protocol::{Command, LiveState};
 use serde::{Deserialize, Serialize};
@@ -28,18 +28,30 @@ pub(crate) struct Person {
 }
 
 /// The pictures, sounds and fonts some slides need, as `.opp` files carry
-/// them.
+/// them, and their videos' records and posters (the files follow only
+/// to the master, see `videos`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Media {
     pub(crate) images: Vec<StoredImage>,
     pub(crate) sounds: Vec<PackedSound>,
     pub(crate) fonts: Vec<PackedFont>,
+    pub(crate) videos: Vec<SharedVideo>,
 }
 
 impl Media {
     pub(crate) fn is_empty(&self) -> bool {
-        self.images.is_empty() && self.sounds.is_empty() && self.fonts.is_empty()
+        self.images.is_empty()
+            && self.sounds.is_empty()
+            && self.fonts.is_empty()
+            && self.videos.is_empty()
     }
+}
+
+/// A video's record, and the picture the editor shows of it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct SharedVideo {
+    pub(crate) media: StoredMedia,
+    pub(crate) poster: Option<StoredImage>,
 }
 
 /// What the master sends a mirror.
@@ -75,6 +87,9 @@ pub(crate) enum ToMirror {
         height: u32,
         rgba: Vec<u8>,
     },
+    /// Send this part of video `id`'s file, from `offset` on: a mirror
+    /// added it, and the master hasn't got it.
+    SendVideo { id: MediaId, offset: u64 },
     /// The playlist's name, and whether it has changes not yet saved,
     /// whenever the master's title shows something new.
     Title { name: String, unsaved: bool },
@@ -100,6 +115,14 @@ pub(crate) enum ToMaster {
     Command(Command),
     /// A button of the master's quick menu was pressed.
     Quick(QuickAction),
+    /// The part of a video's file the master asked for: from `offset`,
+    /// of `total` bytes in all (0 if the mirror hasn't got it either).
+    VideoPart {
+        media: StoredMedia,
+        offset: u64,
+        total: u64,
+        bytes: Vec<u8>,
+    },
 }
 
 /// The master's quick menu (ADR-0024): its pinned macros, props and

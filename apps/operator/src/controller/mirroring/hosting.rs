@@ -97,6 +97,7 @@ impl Controller {
                 if let Some(left) = left {
                     self.show_toast(format!("{} left", left.person.name));
                 }
+                self.stop_receiving_from(Some(connection));
                 if self.mirroring.hosting.mirrors.is_empty() && self.mirroring.joined.is_none() {
                     self.stop_baseline();
                 }
@@ -179,13 +180,21 @@ impl Controller {
                     self.send_edits();
                     self.send_to_mirrors(&bytes, Some(connection));
                 }
+                let videos = media.videos.clone();
                 self.apply_others_change(&change, media);
+                self.fetch_videos(connection, &videos);
                 self.note_edit(connection + 1);
             }
             ToMaster::Holding { slide, elements } => {
                 self.mirror_holds(connection, slide, elements);
             }
             ToMaster::Quick(action) => self.mirror_pressed(action),
+            ToMaster::VideoPart {
+                media,
+                offset,
+                total,
+                bytes,
+            } => self.video_part(connection, media, offset, total, bytes),
             ToMaster::Save => {
                 // A playlist never saved is saved from the master, which
                 // asks where.
@@ -262,6 +271,7 @@ impl Controller {
         let hosting = &mut self.mirroring.hosting;
         hosting.pairing.clear();
         hosting.mirrors.clear();
+        self.stop_receiving_from(None);
         if self.mirroring.joined.is_none() {
             self.stop_baseline();
         }

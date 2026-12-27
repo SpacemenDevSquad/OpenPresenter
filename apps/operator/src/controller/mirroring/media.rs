@@ -1,6 +1,7 @@
 //! The pictures, sounds and fonts sent along with the playlist (ADR-0024),
-//! as `.opp` files carry them: each once, to those who don't have it yet.
-//! Videos aren't sent yet.
+//! as `.opp` files carry them, and videos' records and posters: each once,
+//! to those who don't have it yet. Video files go only to the master
+//! (`videos`).
 
 use super::wire::Media;
 use crate::controller::Controller;
@@ -48,6 +49,7 @@ impl Controller {
                 .filter_map(|id| database.media(id).ok().flatten())
                 .filter(|stored| stored.kind == MediaKind::Audio);
             let folder = database::media_folder().ok();
+            media.videos = self.shared_videos(&media_ids);
             media.sounds = crate::controller::media::sounds::read_sounds(
                 sounds
                     .filter_map(|stored| {
@@ -85,7 +87,14 @@ impl Controller {
                 .iter()
                 .map(|sound| sound.media.id.as_str().to_owned()),
         );
+        known.extend(
+            media
+                .videos
+                .iter()
+                .map(|video| video.media.id.as_str().to_owned()),
+        );
         self.store_images(&media.images);
+        self.store_shared_videos(&media.videos);
         self.store_sounds(media.sounds);
         self.store_fonts(&media.fonts);
     }

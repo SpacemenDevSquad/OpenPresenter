@@ -226,7 +226,8 @@ Mirroring (ADR-0024): other OpenPresenters editing this one's playlist live, or 
 | [`src/controller/mirroring/mod.rs`](src/controller/mirroring/mod.rs) | Hosting or joined; the playlist as the others last saw it; sending edits a moment after they are made, and applying others' while keeping the undo history. |
 | [`src/controller/mirroring/changes.rs`](src/controller/mirroring/changes.rs) | What changed in a playlist, element by element, found by tags, and applying it to another copy so changes made at once both survive. |
 | [`src/controller/mirroring/wire.rs`](src/controller/mirroring/wire.rs) | What the master's and mirrors' operators say to each other, and the tags a playlist doesn't carry. |
-| [`src/controller/mirroring/media.rs`](src/controller/mirroring/media.rs) | The pictures, sounds and fonts sent with the playlist, each once. |
+| [`src/controller/mirroring/media.rs`](src/controller/mirroring/media.rs) | The pictures, sounds, fonts and videos' records sent with the playlist, each once. |
+| [`src/controller/mirroring/videos.rs`](src/controller/mirroring/videos.rs) | Videos' records and posters for everyone's editor, and a mirror's new video file pulled to the master a part at a time. |
 | [`src/controller/mirroring/place.rs`](src/controller/mirroring/place.rs) | Keeping the open slide and the selection in place while someone else's change moves things. |
 | [`src/controller/mirroring/hosting.rs`](src/controller/mirroring/hosting.rs) | The master's side: mirrors pairing and signed in, the playlist each gets, their changes passed on, and what they may do live. |
 | [`src/controller/mirroring/joining.rs`](src/controller/mirroring/joining.rs) | The mirror's side: the dialog that connects, pairs and remembers the master, never while mirrors are connected here. |
