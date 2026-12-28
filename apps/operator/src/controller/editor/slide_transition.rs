@@ -6,7 +6,7 @@ use crate::ui::Editor;
 use slint::ComponentHandle;
 
 impl Controller {
-    /// The Slide tab's "Override deck transitions" box was ticked or
+    /// The Slides tab's "Override deck transition" box was ticked or
     /// cleared.
     pub fn editor_override_transition(&mut self, on: bool) {
         let Some((_, _, deck_transition)) = self.editor_deck_mut() else {
@@ -24,7 +24,7 @@ impl Controller {
         self.show_editor_slide_transition();
     }
 
-    /// The slide's own transition was changed on the Slide tab.
+    /// The slide's own transition was changed on the Slides tab.
     pub fn editor_change_slide_transition(&mut self, change: TransitionChange) {
         // A prop or theme has no transitions (its slide isn't a deck's).
         if self.editor.overlays_mode {
@@ -42,7 +42,7 @@ impl Controller {
         self.show_editor_slide_transition();
     }
 
-    /// Shows the edited slide's own transition on the Slide tab (its
+    /// Shows the edited slide's own transition on the Slides tab (its
     /// settings are hidden while it has none).
     pub(crate) fn show_editor_slide_transition(&self) {
         let Some(ui) = self.ui.upgrade() else {

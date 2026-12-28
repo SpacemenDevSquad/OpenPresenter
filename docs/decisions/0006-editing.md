@@ -6,6 +6,8 @@
 
 **One editor.** The Edit and Overlays tabs use the same one, for library decks, playlist slides, props, themes and screens. Changes are drawn in the background and sent to the output when an edit finishes, not on every mouse move.
 
+**The right bar** has two tabs: **Slides**, for the deck and the edited slide (deck options, the slide's label, transitions, song details), and **Elements**, for the slide's elements and what is selected. The Overlays tab shows only Elements.
+
 **Typing on the slide.** While typing, the slide shows the text as it will really look. The caret and selection are drawn over it, from where the renderer laid the text out (`SlideRenderer::text_geometry`). An **invisible text field** takes the keys, so input methods, copy and paste, and the system's own editing keep working.
 
 - With characters selected, the toolbar styles only them; otherwise the whole box. Where styles differ it says "Multiple".

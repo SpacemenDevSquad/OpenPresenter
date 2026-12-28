@@ -1,13 +1,13 @@
-// The panel right of the slide, with its Deck and Slide tabs.
+// The panel right of the slide, with its Slides and Elements tabs.
 
 import { Segments } from "../../controls/choices.slint";
 import { Panel } from "../../theme/theme.slint";
 import { Editor } from "../state.slint";
-import { DeckTab } from "deck_tab.slint";
-import { SlideTab } from "slide_tab.slint";
+import { ElementsTab } from "elements_tab.slint";
+import { SlidesTab } from "slides_tab.slint";
 
 export component EditorToolbar inherits Panel {
-    // On the Overlays tab: no Deck tab or slide label (ADR-0010).
+    // On the Overlays tab: no Slides tab (ADR-0010).
     in property <bool> overlays-mode;
     // The editor's keys should work again.
     callback focus-keys();
@@ -18,17 +18,19 @@ export component EditorToolbar inherits Panel {
             padding: 12px;
             padding-bottom: 0;
             Segments {
-                choices: ["Deck", "Slide"];
+                choices: ["Slides", "Elements"];
                 current: Editor.toolbar-tab;
                 chosen(index) => { Editor.toolbar-tab = index; }
             }
         }
 
-        // ----- Deck tab: settings for the whole deck -----
-        if Editor.toolbar-tab == 0 && !root.overlays-mode: DeckTab {}
+        // ----- Slides tab: the deck, and the edited slide -----
+        if Editor.toolbar-tab == 0 && !root.overlays-mode: SlidesTab {
+            vertical-stretch: 1;
+        }
 
-        // ----- Slide tab: adding and changing elements -----
-        if Editor.toolbar-tab == 1 || root.overlays-mode: SlideTab {
+        // ----- Elements tab: adding and changing elements -----
+        if Editor.toolbar-tab == 1 || root.overlays-mode: ElementsTab {
             vertical-stretch: 1;
             overlays-mode: root.overlays-mode;
             focus-keys => { root.focus-keys(); }

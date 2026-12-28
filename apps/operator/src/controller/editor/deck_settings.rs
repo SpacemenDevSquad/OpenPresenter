@@ -19,7 +19,7 @@ impl Controller {
                 .is_some_and(|ui| ui.global::<ui::Navigation>().get_current_tab() == OVERLAYS_TAB)
     }
 
-    /// The Deck tab's slide size (its place in the Aspect ratio menu): the
+    /// The Slides tab's slide size (its place in the Aspect ratio menu): the
     /// edited deck's slides are scaled to it.
     pub fn editor_set_slide_size(&mut self, preset: usize) {
         let Some(size) = self.listed_slide_size(preset) else {
@@ -52,7 +52,7 @@ impl Controller {
         }
     }
 
-    /// The Deck tab's transition was changed (ADR-0005).
+    /// The Slides tab's transition was changed (ADR-0005).
     pub fn editor_change_transition(&mut self, change: TransitionChange) {
         let Some((_, _, transition)) = self.editor_deck_mut() else {
             return;
@@ -80,7 +80,7 @@ impl Controller {
         self.show_editor_deck();
     }
 
-    /// A song detail was typed into the Deck tab: 0 author, 1 copyright,
+    /// A song detail was typed into the Slides tab: 0 author, 1 copyright,
     /// 2 CCLI number (anything that isn't a number clears it).
     pub fn editor_set_deck_info(&mut self, field: i32, text: &str) {
         let text = text.trim();
@@ -110,7 +110,7 @@ impl Controller {
         }
     }
 
-    /// Shows the edited deck's settings on the Deck tab.
+    /// Shows the edited deck's settings on the Slides tab.
     pub(crate) fn show_editor_deck(&self) {
         let Some(ui) = self.ui.upgrade() else {
             return;

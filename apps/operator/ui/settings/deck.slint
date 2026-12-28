@@ -53,7 +53,7 @@ export component DeckOptions inherits VerticalLayout {
         color: Theme.text;
     }
     Text {
-        text: "New decks (and imports) start with these. Each deck can change them under Edit → Deck; changing them here doesn't change existing decks.";
+        text: "New decks (and imports) start with these. Each deck can change them under Edit → Slides; changing them here doesn't change existing decks.";
         color: Theme.muted-text;
         wrap: word-wrap;
     }
@@ -131,7 +131,7 @@ export component DeckOptions inherits VerticalLayout {
             vertical-alignment: center;
             width: 120px;
         }
-        // The arrows step by a tenth of a second, as in Edit → Deck.
+        // The arrows step by a tenth of a second, as in Edit → Slides.
         NumberField {
             width: 160px;
             input-type: decimal;

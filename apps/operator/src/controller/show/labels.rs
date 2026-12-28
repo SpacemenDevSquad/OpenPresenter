@@ -4,7 +4,7 @@
 //! Show grid and the editor's slide list. Labels never reach the screen.
 //!
 //! Set by right-clicking slides (Set Label / Remove Label, on the
-//! selection), or in the field at the top of the editor's Slide tab, which
+//! selection), or in the editor's Slides tab, which
 //! changes only the slide being edited.
 
 use crate::controller::Controller;

@@ -519,16 +519,16 @@ The settings at the right of the editor.
 
 | File | What it does |
 |---|---|
-| [`ui/editor/toolbar/toolbar.slint`](ui/editor/toolbar/toolbar.slint) | The toolbar, with its Deck and Slide tabs. |
-| [`ui/editor/toolbar/deck_tab.slint`](ui/editor/toolbar/deck_tab.slint) | The Deck tab: the transition, size and song details of the whole deck. |
-| [`ui/editor/toolbar/slide_tab.slint`](ui/editor/toolbar/slide_tab.slint) | The Slide tab: only the sections that fit what is selected. |
+| [`ui/editor/toolbar/toolbar.slint`](ui/editor/toolbar/toolbar.slint) | The toolbar, with its Slides and Elements tabs. |
+| [`ui/editor/toolbar/slides_tab.slint`](ui/editor/toolbar/slides_tab.slint) | The Slides tab: the deck's name, size and song details, and the edited slide's label and transition. |
+| [`ui/editor/toolbar/elements_tab.slint`](ui/editor/toolbar/elements_tab.slint) | The Elements tab: only the sections that fit what is selected. |
 | [`ui/editor/toolbar/sections.slint`](ui/editor/toolbar/sections.slint) | The frame and rows every section is made of. |
 | [`ui/editor/toolbar/buttons.slint`](ui/editor/toolbar/buttons.slint) | Small picture buttons for alignment, layers and locking. |
 | [`ui/editor/toolbar/add_element.slint`](ui/editor/toolbar/add_element.slint) | The Add Element button and its pop-out. |
 | [`ui/editor/toolbar/element_icon.slint`](ui/editor/toolbar/element_icon.slint) | The symbols of the elements. |
 | [`ui/editor/toolbar/element_list.slint`](ui/editor/toolbar/element_list.slint) | The list of elements, front first. |
 | [`ui/editor/toolbar/slide_label.slint`](ui/editor/toolbar/slide_label.slint) | The slide's section label. |
-| [`ui/editor/toolbar/slide_transition.slint`](ui/editor/toolbar/slide_transition.slint) | The slide's own transition, when it overrides the deck's. |
+| [`ui/editor/toolbar/transition.slint`](ui/editor/toolbar/transition.slint) | The deck's transition, and the slide's own when it overrides it. |
 | [`ui/editor/toolbar/text.slint`](ui/editor/toolbar/text.slint) | The settings of a text box. |
 | [`ui/editor/toolbar/text_effects.slint`](ui/editor/toolbar/text_effects.slint) | The outline and shadow of letters. |
 | [`ui/editor/toolbar/font_pickers.slint`](ui/editor/toolbar/font_pickers.slint) | Chooses a font and its weight. |
