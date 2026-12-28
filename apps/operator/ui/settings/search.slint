@@ -1,0 +1,128 @@
+// The search bar of Settings, and what it finds (see
+// `src/settings_search`).
+
+import { IconButton } from "../controls/buttons.slint";
+import { TextField } from "../controls/text_field.slint";
+import { Theme } from "../theme/theme.slint";
+
+// A setting the search found.
+export struct SettingFound {
+    name: string,
+    // Where it is: "Connections › Mirroring".
+    place: string,
+}
+
+export global SettingsSearch {
+    in-out property <string> query;
+    in property <[SettingFound]> results;
+    // The key of the setting gone to, while it is highlighted.
+    in property <string> found;
+    // Counts up when the setting gone to should be scrolled into view.
+    in property <int> reveal;
+    // Where it is in the window, set by its `Findable` for the page, and
+    // a counter that changes when they are.
+    in-out property <length> found-top;
+    in-out property <length> found-height;
+    in-out property <int> revealed;
+    callback search(string);
+    callback choose(int);
+}
+
+// A setting the search can go to, by `key`: highlighted while gone to.
+export component Findable inherits Rectangle {
+    in property <string> key;
+    property <int> reveal: SettingsSearch.reveal;
+    border-radius: Theme.radius;
+    background: SettingsSearch.found == root.key ? Theme.accent.with-alpha(0.22) : transparent;
+    animate background { duration: 400ms; easing: ease-out; }
+    accessible-role: groupbox;
+    accessible-label: root.key;
+    function report() {
+        if (SettingsSearch.found == root.key) {
+            SettingsSearch.found-top = self.absolute-position.y;
+            SettingsSearch.found-height = self.height;
+            SettingsSearch.revealed += 1;
+        }
+    }
+    changed reveal => { root.report(); }
+    VerticalLayout {
+        @children
+    }
+}
+
+// Scrolls `page`'s content so the setting gone to shows, with some room
+// above it. Each page's ScrollView calls it when `revealed` changes.
+export global SearchScroll {
+    // The content's new `content-y`, for a page whose viewport starts at
+    // `top` in the window.
+    public pure function content-y(content-y: length, top: length, visible: length, content: length) -> length {
+        let place = SettingsSearch.found-top - top;
+        if (place >= 0 && place + SettingsSearch.found-height <= visible) {
+            return content-y;
+        }
+        return -Math.min(Math.max(0px, -content-y + place - 40px), Math.max(0px, content - visible));
+    }
+}
+
+// One result: the setting's name, and where it is.
+component Result inherits Rectangle {
+    in property <SettingFound> result;
+    callback clicked();
+    height: 44px;
+    border-radius: Theme.radius;
+    background: touch.has-hover ? Theme.hover : transparent;
+    accessible-role: button;
+    accessible-label: root.result.name;
+    accessible-action-default => { root.clicked(); }
+    VerticalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        alignment: center;
+        Text {
+            text: root.result.name;
+            color: Theme.text;
+            overflow: elide;
+        }
+        Text {
+            text: root.result.place;
+            color: Theme.muted-text;
+            font-size: 11px;
+            overflow: elide;
+        }
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+// The search bar, and its results under it while something is typed.
+export component SettingsSearchBar inherits VerticalLayout {
+    spacing: 4px;
+    HorizontalLayout {
+        spacing: 4px;
+        TextField {
+            placeholder-text: "Search settings";
+            text <=> SettingsSearch.query;
+            edited(text) => { SettingsSearch.search(text); }
+            accepted(text) => { SettingsSearch.choose(0); }
+        }
+        if SettingsSearch.query != "": VerticalLayout {
+            alignment: center;
+            IconButton {
+                icon: "×";
+                tooltip: "Clear Search";
+                clicked => {
+                    SettingsSearch.query = "";
+                    SettingsSearch.search("");
+                }
+            }
+        }
+    }
+    if SettingsSearch.query != "" && SettingsSearch.results.length == 0: Text {
+        text: "No settings found";
+        color: Theme.muted-text;
+        horizontal-alignment: center;
+    }
+    for result[index] in SettingsSearch.results: Result {
+        result: result;
+        clicked => { SettingsSearch.choose(index); }
+    }
+}

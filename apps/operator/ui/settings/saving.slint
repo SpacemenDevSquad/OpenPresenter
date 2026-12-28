@@ -1,6 +1,7 @@
 import { CheckBox } from "../controls/check_box.slint";
 import { NumberField } from "../controls/fields.slint";
 import { Theme } from "../theme/theme.slint";
+import { Findable } from "search.slint";
 
 // Settings → Saving (ADR-0004).
 export global SavingSettings {
@@ -24,10 +25,13 @@ export component SavingOptions inherits VerticalLayout {
         font-weight: 600;
         color: Theme.text;
     }
-    CheckBox {
-        text: "Autosave";
-        checked <=> SavingSettings.autosave-on;
-        toggled => { SavingSettings.set-autosave(self.checked); }
+    Findable {
+        key: "saving.autosave";
+        CheckBox {
+            text: "Autosave";
+            checked <=> SavingSettings.autosave-on;
+            toggled => { SavingSettings.set-autosave(self.checked); }
+        }
     }
     HorizontalLayout {
         spacing: 8px;

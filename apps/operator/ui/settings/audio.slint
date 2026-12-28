@@ -1,6 +1,7 @@
 import { DropDown } from "../controls/drop_down.slint";
 import { GradientSlider } from "../controls/slider.slint";
 import { Theme } from "../theme/theme.slint";
+import { Findable } from "search.slint";
 
 // Settings → Audio (ADR-0012).
 export global AudioSettings {
@@ -34,10 +35,13 @@ export component AudioOptions inherits VerticalLayout {
         font-weight: 600;
         color: Theme.text;
     }
-    Text {
-        text: "Audio Output";
-        font-weight: 600;
-        color: Theme.text;
+    Findable {
+        key: "audio.output";
+        Text {
+            text: "Audio Output";
+            font-weight: 600;
+            color: Theme.text;
+        }
     }
     HorizontalLayout {
         alignment: start;
@@ -79,10 +83,13 @@ export component AudioOptions inherits VerticalLayout {
         wrap: word-wrap;
     }
     Rectangle { height: 10px; }
-    Text {
-        text: "Audio Monitoring";
-        font-weight: 600;
-        color: Theme.text;
+    Findable {
+        key: "audio.monitoring";
+        Text {
+            text: "Audio Monitoring";
+            font-weight: 600;
+            color: Theme.text;
+        }
     }
     HorizontalLayout {
         alignment: start;

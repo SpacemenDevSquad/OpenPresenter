@@ -7,6 +7,7 @@ import { TextField } from "../controls/text_field.slint";
 import { Theme } from "../theme/theme.slint";
 import { DeviceList } from "device_list.slint";
 import { RemoteDeviceRow } from "network.slint";
+import { Findable } from "search.slint";
 
 export global MirroringSettings {
     in-out property <bool> allowed;
@@ -63,54 +64,72 @@ export component MirroringOptions inherits VerticalLayout {
         text: "Networking must be on for this to work.";
         color: Theme.muted-text;
     }
-    Labeled {
-        label: "Your name";
-        TextField {
-            width: 240px;
-            text <=> MirroringSettings.your-name;
-            accepted(text) => { MirroringSettings.set-your-name(text); }
-            changed has-focus => {
-                if !self.has-focus {
-                    MirroringSettings.set-your-name(self.text);
+    Findable {
+        key: "mirroring.name";
+        Labeled {
+            label: "Your name";
+            TextField {
+                width: 240px;
+                text <=> MirroringSettings.your-name;
+                accepted(text) => { MirroringSettings.set-your-name(text); }
+                changed has-focus => {
+                    if !self.has-focus {
+                        MirroringSettings.set-your-name(self.text);
+                    }
                 }
             }
         }
     }
-    Labeled {
-        label: "Your color";
-        for swatch in MirroringSettings.palette: Rectangle {
-            width: 24px;
-            height: 24px;
-            border-radius: 12px;
-            background: swatch;
-            border-width: swatch == MirroringSettings.your-color ? 3px : 0px;
-            border-color: Theme.text;
-            TouchArea {
-                mouse-cursor: pointer;
-                clicked => { MirroringSettings.set-your-color(swatch); }
+    Findable {
+        key: "mirroring.color";
+        Labeled {
+            label: "Your color";
+            for swatch in MirroringSettings.palette: Rectangle {
+                width: 24px;
+                height: 24px;
+                border-radius: 12px;
+                background: swatch;
+                border-width: swatch == MirroringSettings.your-color ? 3px : 0px;
+                border-color: Theme.text;
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { MirroringSettings.set-your-color(swatch); }
+                }
             }
         }
     }
-    CheckBox {
-        text: "Allow mirroring";
-        checked <=> MirroringSettings.allowed;
-        toggled => { MirroringSettings.set-allowed(self.checked); }
+    Findable {
+        key: "mirroring.allow";
+        CheckBox {
+            text: "Allow mirroring";
+            checked <=> MirroringSettings.allowed;
+            toggled => { MirroringSettings.set-allowed(self.checked); }
+        }
     }
-    CheckBox {
-        text: "Allow new mirrors";
-        checked <=> MirroringSettings.allow-new;
-        toggled => { MirroringSettings.set-allow-new(self.checked); }
+    Findable {
+        key: "mirroring.new";
+        CheckBox {
+            text: "Allow new mirrors";
+            checked <=> MirroringSettings.allow-new;
+            toggled => { MirroringSettings.set-allow-new(self.checked); }
+        }
     }
-    CheckBox {
-        text: "Allow mirrored users to control live slides";
-        checked <=> MirroringSettings.live-control;
-        toggled => { MirroringSettings.set-live-control(self.checked); }
+    Findable {
+        key: "mirroring.live";
+        CheckBox {
+            text: "Allow mirrored users to control live slides";
+            checked <=> MirroringSettings.live-control;
+            toggled => { MirroringSettings.set-live-control(self.checked); }
+        }
     }
-    CheckBox {
-        text: "Require password for new mirrors";
-        enabled: MirroringSettings.allow-new;
-        checked <=> MirroringSettings.require-password;
-        toggled => { MirroringSettings.set-require-password(self.checked); }
+    Findable {
+        key: "mirroring.require-password";
+        CheckBox {
+            text: "Require password for new mirrors";
+            enabled: MirroringSettings.allow-new;
+            checked <=> MirroringSettings.require-password;
+            toggled => { MirroringSettings.set-require-password(self.checked); }
+        }
     }
     if MirroringSettings.require-password: Labeled {
         label: "Password";
@@ -126,10 +145,13 @@ export component MirroringOptions inherits VerticalLayout {
             }
         }
     }
-    Text {
-        text: "Mirrors";
-        font-weight: 600;
-        color: Theme.text;
+    Findable {
+        key: "mirroring.list";
+        Text {
+            text: "Mirrors";
+            font-weight: 600;
+            color: Theme.text;
+        }
     }
     DeviceList {
         devices: MirroringSettings.devices;

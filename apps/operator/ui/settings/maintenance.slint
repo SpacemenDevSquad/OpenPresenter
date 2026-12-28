@@ -2,6 +2,7 @@ import { ThemeButton } from "../controls/buttons.slint";
 import { Theme } from "../theme/theme.slint";
 import { DeveloperOptions } from "developer.slint";
 import { UpdateOptions } from "updates.slint";
+import { Findable } from "search.slint";
 
 // Settings → Maintenance: updates, logs, and uninstalling (ADR-0017).
 export global MaintenanceSettings {
@@ -31,10 +32,13 @@ export component MaintenanceOptions inherits VerticalLayout {
     }
     HorizontalLayout {
         alignment: start;
-        ThemeButton {
-            text: "Uninstall OpenPresenter…";
-            danger: true;
-            clicked => { MaintenanceSettings.uninstall(); }
+        Findable {
+            key: "maintenance.uninstall";
+            ThemeButton {
+                text: "Uninstall OpenPresenter…";
+                danger: true;
+                clicked => { MaintenanceSettings.uninstall(); }
+            }
         }
     }
 }

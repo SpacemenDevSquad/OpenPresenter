@@ -33,6 +33,7 @@ mod scripture;
 mod settings;
 mod settings_categories;
 mod settings_media;
+mod settings_search;
 mod settings_timers;
 mod show;
 mod slide_sizes;

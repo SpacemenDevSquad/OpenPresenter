@@ -1,6 +1,7 @@
 import { ThemeButton } from "../controls/buttons.slint";
 import { QuickTimers, TimerButton } from "../show/timers.slint";
 import { Theme } from "../theme/theme.slint";
+import { Findable } from "search.slint";
 
 // Settings → Timers: the Show tab's timers, in a box of fixed height that
 // scrolls; a button above it makes one, and each can be changed or deleted, in the
@@ -10,11 +11,14 @@ export component TimerOptions inherits VerticalLayout {
     spacing: 10px;
     alignment: start;
     init => { QuickTimers.opened(); }
-    Text {
-        text: "Timers";
-        font-size: 18px;
-        font-weight: 600;
-        color: Theme.text;
+    Findable {
+        key: "timers.list";
+        Text {
+            text: "Timers";
+            font-size: 18px;
+            font-weight: 600;
+            color: Theme.text;
+        }
     }
     Text {
         width: 400px;

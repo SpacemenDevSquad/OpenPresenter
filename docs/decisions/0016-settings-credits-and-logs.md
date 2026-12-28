@@ -6,6 +6,8 @@
 
 **Settings** has four parts: **Configuration** (one page to scroll, its sections as jump points), **Connections** (Displays), **Hotkeys** and **Credits**.
 
+**The search bar** above them finds a setting by name, or a command's key, from a list in `src/settings_search/entries.rs`. Each setting found is wrapped in a `Findable` with the same key, which a test checks for every entry: going to one opens its page and scrolls it into view by where the `Findable` is, then highlights it for a moment. A new setting gets an entry and a `Findable`.
+
 **Credits** (`apps/operator/src/credits.rs`) lists the main projects OpenPresenter uses, with license and link, including the ones that aren't crates. Tools used only for tests or building are left out. Update it whenever a dependency is added or removed.
 
 **Logs** (`crates/logs`). Each launch of each program writes its own file in the system's logs folder: `~/Library/Logs/OpenPresenter`, `%LOCALAPPDATA%\OpenPresenter\Logs` or `~/.local/state/openpresenter/logs`. The last 10 are kept, and the last 10 crash files.

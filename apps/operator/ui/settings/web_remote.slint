@@ -5,6 +5,7 @@ import { ThemeButton } from "../controls/buttons.slint";
 import { CheckBox } from "../controls/check_box.slint";
 import { Theme } from "../theme/theme.slint";
 import { NetworkSettings } from "network.slint";
+import { Findable } from "search.slint";
 
 // Under Networking, in the same section, with the address as a QR code
 // beside it while the Web Remote is hosted.
@@ -27,22 +28,31 @@ export component WebRemoteOptions inherits Rectangle {
             text: NetworkSettings.web-browsers;
             color: Theme.muted-text;
         }
-        CheckBox {
-            text: "Host Web Remote";
-            enabled: NetworkSettings.web-version != "";
-            checked <=> NetworkSettings.host-web;
-            toggled => { NetworkSettings.set-host-web(self.checked); }
+        Findable {
+            key: "web-remote.host";
+            CheckBox {
+                text: "Host Web Remote";
+                enabled: NetworkSettings.web-version != "";
+                checked <=> NetworkSettings.host-web;
+                toggled => { NetworkSettings.set-host-web(self.checked); }
+            }
         }
-        CheckBox {
-            text: "Check for updates on launch";
-            enabled: NetworkSettings.web-version != "";
-            checked <=> NetworkSettings.check-web-on-launch;
-            toggled => { NetworkSettings.set-check-web-on-launch(self.checked); }
+        Findable {
+            key: "web-remote.updates";
+            CheckBox {
+                text: "Check for updates on launch";
+                enabled: NetworkSettings.web-version != "";
+                checked <=> NetworkSettings.check-web-on-launch;
+                toggled => { NetworkSettings.set-check-web-on-launch(self.checked); }
+            }
         }
-        CheckBox {
-            text: "Include pre-releases";
-            checked <=> NetworkSettings.web-pre-releases;
-            toggled => { NetworkSettings.set-web-pre-releases(self.checked); }
+        Findable {
+            key: "web-remote.pre-releases";
+            CheckBox {
+                text: "Include pre-releases";
+                checked <=> NetworkSettings.web-pre-releases;
+                toggled => { NetworkSettings.set-web-pre-releases(self.checked); }
+            }
         }
         if NetworkSettings.web-version != "": Text {
             text: "Version " + NetworkSettings.web-version + " · " + NetworkSettings.web-size;

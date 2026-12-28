@@ -16,6 +16,8 @@ The window people work in: it builds presentations and playlists, edits slides a
 | [`src/messages/linux.rs`](src/messages/linux.rs) | Linux: shows messages one at a time in the window's own dialog, or in a window of their own before it opens. |
 | [`src/messages/look.rs`](src/messages/look.rs) | Windows: gives the dialogs crate the UI theme's colors and font. |
 | [`src/hotkeys.rs`](src/hotkeys.rs) | Registers the keys that run macros, even while another app is in front. |
+| [`src/settings_search/mod.rs`](src/settings_search/mod.rs) | Settings' search bar: finding a setting by name, and going to it, scrolled into view and highlighted. |
+| [`src/settings_search/entries.rs`](src/settings_search/entries.rs) | Every setting the search finds, and where it is. |
 | [`src/credits/mod.rs`](src/credits/mod.rs) | Lists the projects and fonts shown in Settings → Credits, with their licenses, under their headings. |
 | [`src/credits/libraries.rs`](src/credits/libraries.rs) | The libraries that draw, read and save. |
 | [`src/credits/app.rs`](src/credits/app.rs) | The libraries for the rest of the app, and for the network. |
@@ -589,6 +591,7 @@ The Settings tab, one file for each page or section.
 | File | What it does |
 |---|---|
 | [`ui/settings/settings_tab.slint`](ui/settings/settings_tab.slint) | The sidebar, and the page that is open. |
+| [`ui/settings/search.slint`](ui/settings/search.slint) | The search bar and its results, and `Findable`, which marks a setting to go to. |
 | [`ui/settings/configuration.slint`](ui/settings/configuration.slint) | The Configuration page, which holds most sections below. |
 | [`ui/settings/connections.slint`](ui/settings/connections.slint) | The Connections page: displays, networking and remote control, with the sidebar's jumps. |
 | [`ui/settings/displays.slint`](ui/settings/displays.slint) | The Displays section, its displays in a box that scrolls. |

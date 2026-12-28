@@ -260,6 +260,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Test | macOS | Windows | Linux |
 |---|---|---|---|
 | Settings → Deck defaults used by new decks | | | |
+| Typing in Settings' search bar lists matching settings with where they are; clicking one, or Enter for the first, opens its page scrolled to it and highlights it for a moment; × clears the search | | | |
 | Settings → Maintenance → Developer: size, Open Logs Folder, Purge Logs, Detailed logs | | | |
 | A crash (force-quit) shows the notice at the next start | | | |
 | Settings → Credits links open in the browser | | | |

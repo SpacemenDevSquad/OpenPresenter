@@ -4,6 +4,7 @@ import { DropDown } from "../controls/drop_down.slint";
 import { NumberField } from "../controls/fields.slint";
 import { TextField } from "../controls/text_field.slint";
 import { Theme } from "../theme/theme.slint";
+import { Findable } from "search.slint";
 
 // Settings → Deck: what new decks start with.
 export global DeckSettings {
@@ -57,58 +58,67 @@ export component DeckOptions inherits VerticalLayout {
         wrap: word-wrap;
     }
     Rectangle { height: 6px; }
-    HorizontalLayout {
-        spacing: 12px;
-        alignment: start;
-        Text {
-            text: "Aspect ratio";
-            color: Theme.text;
-            vertical-alignment: center;
-            width: 120px;
-        }
-        DropDown {
-            width: 160px;
-            model: SlideSizes.names;
-            current-index <=> DeckSettings.size-index;
-            selected => { DeckSettings.set-size(self.current-index); }
+    Findable {
+        key: "deck.size";
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            Text {
+                text: "Aspect ratio";
+                color: Theme.text;
+                vertical-alignment: center;
+                width: 120px;
+            }
+            DropDown {
+                width: 160px;
+                model: SlideSizes.names;
+                current-index <=> DeckSettings.size-index;
+                selected => { DeckSettings.set-size(self.current-index); }
+            }
         }
     }
-    HorizontalLayout {
-        spacing: 12px;
-        alignment: start;
-        Text {
-            text: "CCLI license #";
-            color: Theme.text;
-            vertical-alignment: center;
-            width: 120px;
-        }
-        TextField {
-            width: 160px;
-            text <=> DeckSettings.ccli-license;
-            placeholder-text: "None";
-            input-type: number;
-            accepted(text) => { DeckSettings.set-ccli-license(text); }
-            changed has-focus => {
-                if !self.has-focus {
-                    DeckSettings.set-ccli-license(self.text);
+    Findable {
+        key: "deck.ccli";
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            Text {
+                text: "CCLI license #";
+                color: Theme.text;
+                vertical-alignment: center;
+                width: 120px;
+            }
+            TextField {
+                width: 160px;
+                text <=> DeckSettings.ccli-license;
+                placeholder-text: "None";
+                input-type: number;
+                accepted(text) => { DeckSettings.set-ccli-license(text); }
+                changed has-focus => {
+                    if !self.has-focus {
+                        DeckSettings.set-ccli-license(self.text);
+                    }
                 }
             }
         }
     }
-    HorizontalLayout {
-        spacing: 12px;
-        alignment: start;
-        Text {
-            text: "Transition";
-            color: Theme.text;
-            vertical-alignment: center;
-            width: 120px;
-        }
-        DropDown {
-            width: 160px;
-            model: ["None", "Fade", "Card", "Wipe", "Block", "Push", "Confetti"];
-            current-index <=> DeckSettings.transition;
-            selected => { DeckSettings.set-transition(self.current-index); }
+    Findable {
+        key: "deck.transition";
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            Text {
+                text: "Transition";
+                color: Theme.text;
+                vertical-alignment: center;
+                width: 120px;
+            }
+            DropDown {
+                width: 160px;
+                model: ["None", "Fade", "Card", "Wipe", "Block", "Push", "Confetti"];
+                current-index <=> DeckSettings.transition;
+                selected => { DeckSettings.set-transition(self.current-index); }
+            }
         }
     }
     // Its time and direction show only for the kinds that use them.
@@ -168,10 +178,13 @@ export component DeckOptions inherits VerticalLayout {
     HorizontalLayout {
         spacing: 12px;
         alignment: start;
-        CheckBox {
-            text: "Start songs with a Title slide (title, authors, CCLI numbers)";
-            checked <=> DeckSettings.title-slide;
-            toggled => { DeckSettings.set-title-slide(self.checked); }
+        Findable {
+            key: "deck.title-slide";
+            CheckBox {
+                text: "Start songs with a Title slide (title, authors, CCLI numbers)";
+                checked <=> DeckSettings.title-slide;
+                toggled => { DeckSettings.set-title-slide(self.checked); }
+            }
         }
     }
     Rectangle { height: 10px; }
@@ -185,25 +198,28 @@ export component DeckOptions inherits VerticalLayout {
         color: Theme.muted-text;
         wrap: word-wrap;
     }
-    HorizontalLayout {
-        spacing: 12px;
-        alignment: start;
-        Text {
-            text: "Drawn by";
-            color: Theme.text;
-            vertical-alignment: center;
-            width: 120px;
-        }
-        DropDown {
-            width: 180px;
-            model: DeckSettings.powerpoint-engines;
-            current-index <=> DeckSettings.powerpoint-engine;
-            selected => { DeckSettings.set-powerpoint-engine(self.current-index); }
-        }
-        Text {
-            text: DeckSettings.powerpoint-engine-note;
-            color: Theme.muted-text;
-            vertical-alignment: center;
+    Findable {
+        key: "deck.powerpoint";
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            Text {
+                text: "Drawn by";
+                color: Theme.text;
+                vertical-alignment: center;
+                width: 120px;
+            }
+            DropDown {
+                width: 180px;
+                model: DeckSettings.powerpoint-engines;
+                current-index <=> DeckSettings.powerpoint-engine;
+                selected => { DeckSettings.set-powerpoint-engine(self.current-index); }
+            }
+            Text {
+                text: DeckSettings.powerpoint-engine-note;
+                color: Theme.muted-text;
+                vertical-alignment: center;
+            }
         }
     }
 }

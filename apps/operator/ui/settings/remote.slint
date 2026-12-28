@@ -6,6 +6,7 @@ import { TextField } from "../controls/text_field.slint";
 import { Theme } from "../theme/theme.slint";
 import { DeviceList } from "device_list.slint";
 import { NetworkSettings } from "network.slint";
+import { Findable } from "search.slint";
 
 // The section.
 export component RemoteOptions inherits VerticalLayout {
@@ -22,21 +23,30 @@ export component RemoteOptions inherits VerticalLayout {
         text: "Networking must be on for this to work.";
         color: Theme.muted-text;
     }
-    CheckBox {
-        text: "Allow Controller";
-        checked <=> NetworkSettings.controller;
-        toggled => { NetworkSettings.set-controller(self.checked); }
+    Findable {
+        key: "remote.allow";
+        CheckBox {
+            text: "Allow Controller";
+            checked <=> NetworkSettings.controller;
+            toggled => { NetworkSettings.set-controller(self.checked); }
+        }
     }
-    CheckBox {
-        text: "Allow new devices";
-        checked <=> NetworkSettings.allow-new;
-        toggled => { NetworkSettings.set-allow-new(self.checked); }
+    Findable {
+        key: "remote.new";
+        CheckBox {
+            text: "Allow new devices";
+            checked <=> NetworkSettings.allow-new;
+            toggled => { NetworkSettings.set-allow-new(self.checked); }
+        }
     }
-    CheckBox {
-        text: "Require password for new devices";
-        enabled: NetworkSettings.allow-new;
-        checked <=> NetworkSettings.require-password;
-        toggled => { NetworkSettings.set-require-password(self.checked); }
+    Findable {
+        key: "remote.require-password";
+        CheckBox {
+            text: "Require password for new devices";
+            enabled: NetworkSettings.allow-new;
+            checked <=> NetworkSettings.require-password;
+            toggled => { NetworkSettings.set-require-password(self.checked); }
+        }
     }
     if NetworkSettings.require-password: HorizontalLayout {
         spacing: 12px;
@@ -59,10 +69,13 @@ export component RemoteOptions inherits VerticalLayout {
             }
         }
     }
-    Text {
-        text: "Devices";
-        font-weight: 600;
-        color: Theme.text;
+    Findable {
+        key: "remote.list";
+        Text {
+            text: "Devices";
+            font-weight: 600;
+            color: Theme.text;
+        }
     }
     DeviceList {
         devices: NetworkSettings.devices;
