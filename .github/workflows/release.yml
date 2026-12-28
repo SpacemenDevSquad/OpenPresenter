@@ -13,8 +13,7 @@ name: Release
 #
 # Signing keys are handled here, so: only GitHub's own actions are used, no
 # build cache is restored (another workflow could have written it), and each
-# secret lives in an environment only main and version tags can use. How to
-# set those up: packaging/README.md.
+# secret lives in an environment only main and version tags can use.
 
 on:
   push:
