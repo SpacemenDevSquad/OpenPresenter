@@ -102,15 +102,15 @@ export component MirroringOptions inherits VerticalLayout {
         toggled => { MirroringSettings.set-allow-new(self.checked); }
     }
     CheckBox {
+        text: "Allow mirrored users to control live slides";
+        checked <=> MirroringSettings.live-control;
+        toggled => { MirroringSettings.set-live-control(self.checked); }
+    }
+    CheckBox {
         text: "Require password for new mirrors";
         enabled: MirroringSettings.allow-new;
         checked <=> MirroringSettings.require-password;
         toggled => { MirroringSettings.set-require-password(self.checked); }
-    }
-    CheckBox {
-        text: "Allow mirrored users to control live slides";
-        checked <=> MirroringSettings.live-control;
-        toggled => { MirroringSettings.set-live-control(self.checked); }
     }
     if MirroringSettings.require-password: Labeled {
         label: "Password";
