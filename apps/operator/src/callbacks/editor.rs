@@ -9,6 +9,7 @@ use slint::ComponentHandle;
 
 pub(super) fn connect(ui: &AppWindow) {
     connect_config(ui);
+    connect_triggers(ui);
     let editor = ui.global::<ui::Editor>();
     editor.on_opened(|overlays| with_controller(|c| c.editor_opened(overlays)));
     editor.on_set_overlay_section(|section| {
@@ -251,4 +252,16 @@ fn connect_config(ui: &AppWindow) {
         with_controller(|c| c.editor_set_import_lines_text(&text))
     });
     config.on_step_import_lines(|step| with_controller(|c| c.editor_step_import_lines(step)));
+}
+
+/// The Slides tab's SLIDE ACTIONS (ADR-0005).
+fn connect_triggers(ui: &AppWindow) {
+    let triggers = ui.global::<ui::SlideActions>();
+    triggers.on_opened(|| with_controller(|c| c.editor_list_triggers()));
+    triggers
+        .on_add(|kind, index| with_controller(|c| c.editor_add_trigger(place(kind), place(index))));
+    triggers.on_set_does(|row, choice| {
+        with_controller(|c| c.editor_set_trigger_does(place(row), place(choice)))
+    });
+    triggers.on_remove(|row| with_controller(|c| c.editor_remove_trigger(place(row))));
 }

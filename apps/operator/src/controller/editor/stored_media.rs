@@ -241,6 +241,7 @@ fn picture_job(version: u64, index: usize, image: ImageId, width: u32, height: u
             label: None,
             disabled: false,
             transition: None,
+            actions: Vec::new(),
         },
         slide_size,
         caret_box: None,

@@ -93,6 +93,7 @@ impl Database {
              );
              CREATE TABLE props (
                  id           INTEGER PRIMARY KEY,
+                 key          INTEGER NOT NULL UNIQUE DEFAULT (random()),
                  position     INTEGER NOT NULL,
                  name         TEXT NOT NULL,
                  slide_width  INTEGER NOT NULL,
@@ -153,6 +154,7 @@ impl Database {
              );
              CREATE TABLE macros (
                  id       INTEGER PRIMARY KEY,
+                 key      INTEGER NOT NULL UNIQUE DEFAULT (random()),
                  position INTEGER NOT NULL,
                  name     TEXT NOT NULL,
                  stacks   TEXT NOT NULL,
@@ -169,6 +171,7 @@ impl Database {
              );
              CREATE TABLE timers (
                  id            INTEGER PRIMARY KEY,
+                 key           INTEGER NOT NULL UNIQUE DEFAULT (random()),
                  position      INTEGER NOT NULL,
                  name          TEXT NOT NULL,
                  counts        TEXT NOT NULL,

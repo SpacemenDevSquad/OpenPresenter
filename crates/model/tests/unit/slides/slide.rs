@@ -20,7 +20,13 @@ fn a_slide_splits_and_merges_keeping_its_look() {
     slide
         .elements
         .insert(0, Element::Rectangle(Rectangle::new_on(size)));
+    slide.actions = vec![crate::SlideAction::Macro {
+        key: 7,
+        name: "Walk-in".into(),
+    }];
     let next = slide.split_at(1, 4).expect("a text box");
+    assert_eq!(slide.actions.len(), 1, "it keeps its actions");
+    assert!(next.actions.is_empty(), "they run once, not twice");
     assert_eq!(slide.text(), "One");
     assert_eq!(next.text(), "Two");
     assert_eq!(next.elements.len(), 2, "the same look");

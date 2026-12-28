@@ -172,6 +172,7 @@ impl Controller {
         self.show_editor_deck();
         self.show_editor_label();
         self.show_editor_slide_transition();
+        self.show_editor_slide_actions();
         self.show_editor_selection();
         self.show_editor_elements();
         self.show_editor_toolbar();

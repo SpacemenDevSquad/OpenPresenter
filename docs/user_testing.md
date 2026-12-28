@@ -191,6 +191,9 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Settings → Deck: a new deck starts with the chosen transition, time and direction; Time's arrows step by 0.1 s | | | |
 | Edit → Slides → Transition: ticking Override shows the slide's own settings; it plays into that slide, forward and back; clearing it goes back to the deck's | | | |
 | Song details (author, copyright, CCLI) | | | |
+| Edit → Slides → Slide Actions: + Add Trigger lists the library's macros, props and timers; each added one shows in the box with Show/Hide or Start/Stop/Reset; the trash removes it; undo brings it back | | | |
+| A slide with a macro, a prop (Show) and a timer (Start): taking it live runs all three; clicking it again does nothing; going to another slide and back runs them again; a duplicated slide runs them too | | | |
+| A playlist from another computer with slide actions: its triggers show "(missing)" and going live does nothing; renaming a macro here shows the new name | | | |
 | ⌘/Ctrl+Delete deletes; Backspace alone doesn't | | | |
 
 ## Pictures, video and sound

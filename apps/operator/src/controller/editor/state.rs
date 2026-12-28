@@ -85,6 +85,9 @@ pub(crate) struct EditorState {
     /// Video and sound names for the element list, looked up once each
     /// (the rows are rebuilt while dragging).
     pub(crate) media_names: std::cell::RefCell<std::collections::HashMap<model::MediaId, String>>,
+    /// The macros, props and timers the Add Trigger menu last listed
+    /// (ADR-0005).
+    pub(crate) trigger_choices: [Vec<database::KeyedEntry>; 3],
     /// The cameras and sound inputs, as last listed (ADR-0013).
     pub(crate) live_inputs: live::inputs::LiveInputs,
     /// What the LIVE VIDEO section's menus choose.
@@ -162,6 +165,7 @@ impl Default for EditorState {
             font_query: String::new(),
             zone_query: String::new(),
             media_names: Default::default(),
+            trigger_choices: Default::default(),
             live_inputs: live::inputs::LiveInputs::default(),
             live_choices: Default::default(),
             inputs_listed: Default::default(),

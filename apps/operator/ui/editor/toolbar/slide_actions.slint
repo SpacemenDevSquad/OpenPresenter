@@ -1,0 +1,198 @@
+// The Slides tab's SLIDE ACTIONS (ADR-0005): + Add Trigger, whose pop-out
+// lists the library's macros, props and timers, and the slide's triggers
+// in a box of fixed height that scrolls, each with what it does and a
+// delete button.
+
+import { ThemeButton } from "../../controls/buttons.slint";
+import { DropDown, DropDownCard } from "../../controls/drop_down.slint";
+import { TimerButton } from "../../show/timers.slint";
+import { Theme } from "../../theme/theme.slint";
+import { Section } from "sections.slint";
+
+// One trigger: its kind (0 macro, 1 prop, 2 timer), its name, whether this
+// library has it, and what it does (Show or Hide; Start, Stop or Reset).
+export struct TriggerRow {
+    kind: int,
+    name: string,
+    missing: bool,
+    does: int,
+}
+
+export global SlideActions {
+    // The Add Trigger menu's choices, as last listed.
+    in property <[string]> macros;
+    in property <[string]> props;
+    in property <[string]> timers;
+    // The edited slide's triggers, in order.
+    in property <[TriggerRow]> rows;
+    callback opened();
+    // A kind's entry was chosen (kind as in `TriggerRow`).
+    callback add(int, int);
+    callback set-does(int, int);
+    callback remove(int);
+}
+
+component Heading inherits Text {
+    height: 24px;
+    x: 10px;
+    color: Theme.muted-text;
+    font-size: 11px;
+    font-weight: 600;
+    vertical-alignment: center;
+}
+
+component Choice inherits Rectangle {
+    in property <string> text;
+    callback clicked();
+    height: 28px;
+    border-radius: 4px;
+    background: touch.has-hover ? Theme.hover : transparent;
+    animate background { duration: Theme.fade; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    Text {
+        x: 10px;
+        width: parent.width - 20px;
+        height: parent.height;
+        text: root.text;
+        color: Theme.text;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+component None inherits Text {
+    x: 10px;
+    height: 28px;
+    text: "None";
+    color: Theme.muted-text;
+    vertical-alignment: center;
+}
+
+component AddTriggerButton inherits Rectangle {
+    height: 32px;
+    function add(kind: int, index: int) {
+        popup.close();
+        SlideActions.add(kind, index);
+    }
+    ThemeButton {
+        width: parent.width;
+        height: parent.height;
+        text: "+ Add Trigger";
+        clicked => {
+            SlideActions.opened();
+            popup.show();
+        }
+    }
+    popup := PopupWindow {
+        x: 0px;
+        y: root.height + 4px;
+        width: root.width;
+        height: Math.min(list.preferred-height, 320px);
+        close-policy: close-on-click-outside;
+        forward-focus: keys;
+        keys := FocusScope {
+            key-pressed(event) => {
+                if (event.text == Key.Escape) {
+                    popup.close();
+                    return accept;
+                }
+                return reject;
+            }
+            DropDownCard { }
+            Flickable {
+                content-height: list.preferred-height;
+                list := VerticalLayout {
+                    padding: 6px;
+                    Heading { text: "MACROS"; }
+                    if SlideActions.macros.length == 0: None { }
+                    for name[index] in SlideActions.macros: Choice {
+                        text: name;
+                        clicked => { root.add(0, index); }
+                    }
+                    Heading { text: "PROPS"; }
+                    if SlideActions.props.length == 0: None { }
+                    for name[index] in SlideActions.props: Choice {
+                        text: name;
+                        clicked => { root.add(1, index); }
+                    }
+                    Heading { text: "TIMERS"; }
+                    if SlideActions.timers.length == 0: None { }
+                    for name[index] in SlideActions.timers: Choice {
+                        text: name;
+                        clicked => { root.add(2, index); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component SlideActionsSection inherits Section {
+    property <[string]> kinds: ["Macro", "Prop", "Timer"];
+    property <[string]> prop-choices: ["Show", "Hide"];
+    property <[string]> timer-choices: ["Start", "Stop", "Reset"];
+    property <length> row-height: 36px;
+    title: "SLIDE ACTIONS";
+    AddTriggerButton { }
+    Rectangle {
+        height: 160px;
+        border-radius: Theme.radius;
+        border-width: 1px;
+        border-color: Theme.line;
+        clip: true;
+        if SlideActions.rows.length == 0: Text {
+            width: parent.width;
+            height: parent.height;
+            text: "No triggers yet.";
+            color: Theme.muted-text;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        if SlideActions.rows.length > 0: Flickable {
+            content-height: SlideActions.rows.length * root.row-height + 8px;
+            for row[index] in SlideActions.rows: HorizontalLayout {
+                y: 4px + index * root.row-height;
+                height: root.row-height;
+                width: parent.width;
+                padding-left: 10px;
+                padding-right: 4px;
+                spacing: 6px;
+                Text {
+                    width: 40px;
+                    text: root.kinds[row.kind];
+                    color: Theme.muted-text;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: row.missing ? row.name + " (missing)" : row.name;
+                    color: row.missing ? Theme.muted-text : Theme.text;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                if row.kind > 0: VerticalLayout {
+                    alignment: center;
+                    DropDown {
+                        width: 76px;
+                        height: 28px;
+                        model: row.kind == 1 ? root.prop-choices : root.timer-choices;
+                        current-index: row.does;
+                        selected => { SlideActions.set-does(index, self.current-index); }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    TimerButton {
+                        label: "Delete";
+                        commands: "M 5 7 L 19 7 M 10 7 L 10 4 L 14 4 L 14 7 M 7 7 L 8 20 L 16 20 L 17 7";
+                        clicked => { SlideActions.remove(index); }
+                    }
+                }
+            }
+        }
+    }
+}

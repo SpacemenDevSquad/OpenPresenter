@@ -35,6 +35,7 @@ mod settings_media;
 mod settings_search;
 mod settings_timers;
 mod show;
+mod slide_actions;
 mod slide_sizes;
 mod slides_tab;
 mod support;

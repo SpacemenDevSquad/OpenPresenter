@@ -1,5 +1,5 @@
-// The toolbar's Slides tab: the deck, and the edited slide's label and
-// transition.
+// The toolbar's Slides tab: the deck, and the edited slide's label,
+// transition and actions.
 
 import { ScrollView } from "std-widgets.slint";
 import { SlideSizes } from "../../settings/slide_sizes.slint";
@@ -7,6 +7,7 @@ import { DropDown } from "../../controls/drop_down.slint";
 import { TextField } from "../../controls/text_field.slint";
 import { Editor } from "../state.slint";
 import { Divider, FieldRow, Section } from "sections.slint";
+import { SlideActionsSection } from "slide_actions.slint";
 import { SlideLabelSection } from "slide_label.slint";
 import { TransitionSection } from "transition.slint";
 
@@ -46,6 +47,8 @@ export component SlidesTab inherits ScrollView {
         if Editor.current-slide >= 0: SlideLabelSection {}
         Divider {}
         TransitionSection {}
+        if Editor.current-slide >= 0: Divider {}
+        if Editor.current-slide >= 0: SlideActionsSection {}
         Divider {}
         Section {
             title: "SONG DETAILS";

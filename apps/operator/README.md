@@ -112,6 +112,7 @@ The slide editor: choosing, moving, drawing and typing in what is on a slide, an
 | [`src/controller/editor/adding.rs`](src/controller/editor/adding.rs) | Adds elements to a slide. |
 | [`src/controller/editor/selection.rs`](src/controller/editor/selection.rs) | Selects elements, one or several. |
 | [`src/controller/editor/slide_transition.rs`](src/controller/editor/slide_transition.rs) | A slide's own transition, instead of its deck's. |
+| [`src/controller/editor/slide_actions.rs`](src/controller/editor/slide_actions.rs) | The Slides tab's Slide Actions: adding, changing and removing a slide's triggers, and showing them. |
 | [`src/controller/editor/moving.rs`](src/controller/editor/moving.rs) | Moves elements, by dragging or with the keys. |
 | [`src/controller/editor/resizing.rs`](src/controller/editor/resizing.rs) | Resizes elements, by their handles or by typing a size. |
 | [`src/controller/editor/rotating.rs`](src/controller/editor/rotating.rs) | Turns elements. |
@@ -194,6 +195,7 @@ Making macros out of blocks, and running them, in the window. The blocks themsel
 | [`src/controller/macros/hotkeys.rs`](src/controller/macros/hotkeys.rs) | Sets a hotkey for each macro. |
 | [`src/controller/macros/running.rs`](src/controller/macros/running.rs) | Runs macros, with their variables and "When it changes" stacks. |
 | [`src/controller/macros/performing.rs`](src/controller/macros/performing.rs) | Carries out what a running macro asks for. |
+| [`src/controller/macros/slide_actions.rs`](src/controller/macros/slide_actions.rs) | Runs a slide's actions when a different slide goes live. |
 | [`src/controller/macros/timers/mod.rs`](src/controller/macros/timers/mod.rs) | What timer blocks do to the Show tab's timers, their "When timer ends" stacks, and the text boxes showing a timer. |
 
 ## `src/controller/quick_timers/`
@@ -520,7 +522,7 @@ The settings at the right of the editor.
 | File | What it does |
 |---|---|
 | [`ui/editor/toolbar/toolbar.slint`](ui/editor/toolbar/toolbar.slint) | The toolbar, with its Slides and Elements tabs. |
-| [`ui/editor/toolbar/slides_tab.slint`](ui/editor/toolbar/slides_tab.slint) | The Slides tab: the deck's name, size and song details, and the edited slide's label and transition. |
+| [`ui/editor/toolbar/slides_tab.slint`](ui/editor/toolbar/slides_tab.slint) | The Slides tab: the deck's name, size and song details, and the edited slide's label, transition and actions. |
 | [`ui/editor/toolbar/elements_tab.slint`](ui/editor/toolbar/elements_tab.slint) | The Elements tab: only the sections that fit what is selected. |
 | [`ui/editor/toolbar/sections.slint`](ui/editor/toolbar/sections.slint) | The frame and rows every section is made of. |
 | [`ui/editor/toolbar/buttons.slint`](ui/editor/toolbar/buttons.slint) | Small picture buttons for alignment, layers and locking. |
@@ -529,6 +531,7 @@ The settings at the right of the editor.
 | [`ui/editor/toolbar/element_list.slint`](ui/editor/toolbar/element_list.slint) | The list of elements, front first. |
 | [`ui/editor/toolbar/slide_label.slint`](ui/editor/toolbar/slide_label.slint) | The slide's section label. |
 | [`ui/editor/toolbar/transition.slint`](ui/editor/toolbar/transition.slint) | The deck's transition, and the slide's own when it overrides it. |
+| [`ui/editor/toolbar/slide_actions.slint`](ui/editor/toolbar/slide_actions.slint) | The slide's actions: + Add Trigger and its pop-out, and the list of triggers. |
 | [`ui/editor/toolbar/text.slint`](ui/editor/toolbar/text.slint) | The settings of a text box. |
 | [`ui/editor/toolbar/text_effects.slint`](ui/editor/toolbar/text_effects.slint) | The outline and shadow of letters. |
 | [`ui/editor/toolbar/font_pickers.slint`](ui/editor/toolbar/font_pickers.slint) | Chooses a font and its weight. |

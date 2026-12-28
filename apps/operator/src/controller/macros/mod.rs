@@ -17,5 +17,6 @@ mod performing;
 pub(crate) mod running;
 mod sharing;
 pub(crate) mod show_blocks;
+mod slide_actions;
 pub(crate) mod state;
 pub(crate) mod timers;
