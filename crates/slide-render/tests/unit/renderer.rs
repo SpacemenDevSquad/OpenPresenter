@@ -183,6 +183,7 @@ fn snapshot_elements_on_a_4_3_slide() {
     let size = SlideSize::STANDARD;
     let mut slide = Slide::default();
     slide.elements.push(Element::Rectangle(Rectangle {
+        tag: model::Tag::new(),
         frame: Frame {
             x: 40,
             y: 40,
@@ -235,6 +236,7 @@ fn snapshot_elements_on_a_4_3_slide() {
     body.style.alignment = TextAlignment::Justify;
     slide.elements.push(Element::Text(body));
     slide.elements.push(Element::Rectangle(Rectangle {
+        tag: model::Tag::new(),
         frame: Frame {
             x: 1240,
             y: 960,

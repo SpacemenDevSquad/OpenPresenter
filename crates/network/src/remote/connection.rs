@@ -1,13 +1,14 @@
 //! One remote's WebSocket: its channel, then pairing or signing in, then
 //! its requests, until it leaves or may no longer stay.
 
-use super::RemoteState;
 use super::controls::{ControlState, Sent};
-use super::messages::{Refusal, Reply, Request};
-use super::pairing::{clean_name, may_pair, may_start_pairing, may_stay, new_secret, options};
+use super::messages::{Reply, Request};
 use super::playlist::{self, PlaylistOffer};
-use super::secure::{Channel, Secured, handshake};
 use crate::Event;
+use crate::pairing::PairingState;
+use crate::pairing::Refusal;
+use crate::pairing::{clean_name, may_pair, may_start_pairing, may_stay, new_secret};
+use crate::secure::{Channel, Secured, handshake};
 use crate::server::Shared;
 use axum::extract::ws::{Message, WebSocket};
 use std::sync::Arc;
@@ -83,7 +84,7 @@ struct Session {
 }
 
 impl Session {
-    async fn run(&mut self, mut changes: watch::Receiver<RemoteState>) {
+    async fn run(&mut self, mut changes: watch::Receiver<PairingState>) {
         if let Next::Close = self.send_theme().await {
             return;
         }
@@ -263,7 +264,7 @@ impl Session {
 
     /// The settings or devices changed: sign out a device that may no
     /// longer stay, or tell one not signed in what it may do now.
-    async fn changed(&mut self, state: &RemoteState) -> Next {
+    async fn changed(&mut self, state: &PairingState) -> Next {
         if let Some(secret) = &self.secret {
             match may_stay(state, secret) {
                 Ok(()) => Next::Continue,
@@ -278,7 +279,7 @@ impl Session {
                     return self.refuse(reason).await;
                 }
             }
-            let options = options(state);
+            let options = Reply::options(state);
             if self.options.as_ref() == Some(&options) {
                 return Next::Continue;
             }

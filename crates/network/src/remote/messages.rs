@@ -3,6 +3,7 @@
 
 use super::RemoteAction;
 use super::controls::{LiveSlide, MacroButton, PropButton};
+use crate::pairing::{PairingState, Refusal};
 use serde::{Deserialize, Serialize};
 
 /// What a remote sends.
@@ -73,6 +74,18 @@ pub(crate) enum Request {
     ResetTimer {
         id: i64,
     },
+}
+
+impl Reply {
+    /// What a device not yet signed in is told it may do.
+    pub(crate) fn options(state: &PairingState) -> Self {
+        let settings = &state.settings;
+        Self::Options {
+            controller: settings.allowed,
+            new_devices: settings.allowed && settings.allow_new_devices,
+            password: settings.require_password,
+        }
+    }
 }
 
 impl Request {
@@ -178,20 +191,6 @@ pub(crate) struct PlaylistReply {
 pub(crate) struct PlaylistItemReply {
     pub(crate) name: String,
     pub(crate) size: u64,
-}
-
-/// Why a remote wasn't let in or was signed out.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub(crate) enum Refusal {
-    ControllerOff,
-    NewDevicesOff,
-    NoPassword,
-    WrongPassword,
-    UnknownDevice,
-    NotSignedIn,
-    /// OpenPresenter stopped this device's pairing.
-    PairingStopped,
 }
 
 #[cfg(test)]

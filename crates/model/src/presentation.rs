@@ -4,6 +4,7 @@ use crate::color::Color;
 use crate::frame::SlideSize;
 use crate::library::DeckInfo;
 use crate::slides::slide::Slide;
+use crate::tag::Tag;
 use crate::transitions::Transition;
 use serde::{Deserialize, Serialize};
 
@@ -24,6 +25,9 @@ pub struct Item {
     /// The song's author, copyright and CCLI number (empty for most decks
     /// that aren't songs).
     pub info: DeckInfo,
+    /// Its name while open, never saved (ADR-0024).
+    #[serde(skip)]
+    pub tag: Tag,
 }
 
 /// What an [`Item`] is.
@@ -45,6 +49,7 @@ impl Item {
     /// transition.
     pub fn deck(title: impl Into<String>, slide_size: SlideSize, slides: Vec<Slide>) -> Self {
         Self {
+            tag: Tag::new(),
             title: title.into(),
             slides,
             kind: ItemKind::Deck,
@@ -57,6 +62,7 @@ impl Item {
     /// A divider with this text and bar color.
     pub fn divider(title: impl Into<String>, color: Color) -> Self {
         Self {
+            tag: Tag::new(),
             title: title.into(),
             slides: Vec::new(),
             kind: ItemKind::Divider { color },

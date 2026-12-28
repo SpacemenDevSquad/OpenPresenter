@@ -7,6 +7,10 @@ impl Controller {
     /// A text box was double-clicked at slide position (`x`, `y`): type
     /// into it, with the word there selected.
     pub fn editor_start_typing(&mut self, index: usize, x: f32, y: f32) {
+        // Someone else holds it (ADR-0024).
+        if self.element_held(index).is_some() {
+            return;
+        }
         // A theme's import box shows "Text" placeholders and can't be typed
         // into (ADR-0010).
         if !matches!(

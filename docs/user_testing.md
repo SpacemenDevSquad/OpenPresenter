@@ -373,6 +373,39 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | An older remote or OpenPresenter (different data): "Update OpenPresenter or the Web Remote to see slides", and the buttons still work | | | |
 | Safari 14 or Chrome 90: "Slides can't show in this browser", and the buttons still work | | | |
 
+## Mirroring
+
+Two computers on one network, the same build on both: the master with Networking and Mirroring on, the mirror connecting to it.
+
+| Test | macOS | Windows | Linux |
+|---|---|---|---|
+| Settings → Connections shows Mirroring between Networking and Remote Controller; the sidebar's Mirroring link scrolls to it | | | |
+| Your name starts as the computer's name; a color is picked; clicking another swatch rings it | | | |
+| Connection → Mirror OpenPresenter Instance…: the master's address and 8543; Connect shows a code that matches the master's green PAIRING: code; with a password required, a wrong one says so, the right one pairs | | | |
+| The mirror gets the master's playlist, its title the master's file name; the mirror's displays go blank | | | |
+| Editing a slide's text, moving an element or adding a slide on either computer shows on the other within a moment, pictures included | | | |
+| Both edit different elements of one slide at once: both edits stay | | | |
+| The mirror's selection and open slide stay put while the master adds or moves slides | | | |
+| Clicking a slide, Next, Previous, Clear and Black on the mirror go live on the master; the mirror shows what is live | | | |
+| Undo on either computer takes back only its own edit | | | |
+| File → Save on the mirror saves the master's file; New, Open, Open Recent, Save As and the imports are grayed out | | | |
+| A mirror shows no Overlays or Macros tab and no Library in the Show sidebar (Playlist and Reflow only); they come back after Stop Mirroring | | | |
+| Under the mirror's output preview, Macros, Props and Timers are the master's (props with pictures); running a macro, putting a prop on or off, and starting, stopping or resetting a timer happen on the master and light up on both; there is no + for timers, and Edit and Delete are grayed out | | | |
+| Connection → Stop Mirroring brings the mirror's own playlist back as it was, unsaved changes too | | | |
+| Turning Mirroring or networking off on the master ends it; the mirror says Mirroring ended and gets its own playlist back | | | |
+| Connecting again later signs in without pairing; Remove on the master makes it pair again | | | |
+| The master gets a toast in the top right when a mirror connects and when it leaves; its X closes it, or it goes after 15 seconds | | | |
+| Both top bars show the others' faces (initials in their colors) beside the display dot; hover for the name | | | |
+| The mirror's top bar shows the master's address and port; its saved dot follows the master's, Save on the mirror included; opening another playlist on the master renames the mirror's | | | |
+| A slide open in the other computer's Edit tab has a border in their color and their face; with both on it, both faces overlap and the border takes the color of whoever edited last | | | |
+| An element selected on one computer is outlined in that person's color on the other, which can't select, drag, type into, hide or delete it; it frees up when they select something else, leave the slide or the Edit tab | | | |
+| A video on the master shows its picture in the mirror's editor; a video added on the mirror (a long one too) plays on the master's displays once it has arrived, and the master's memory stays steady meanwhile | | | |
+| Typing in a Reflow box on one computer outlines that box in the typer's color on the other, shows their face on the slide, and the box can't be typed in there until they click away | | | |
+| On the mirror, a Live Input's Source menu lists the master's cameras, sound inputs and displays (the master's output displays marked), not the mirror's; its preview shows the master's source, a few pictures a second, and the wave moves with the master's sound; it stops when the Live Input is deselected | | | |
+| With Allow mirrored users to control live slides off on the master, slide clicks, Next, Previous, Clear, Black and the quick menu on the mirror do nothing live and the mirror shows Live control is off on the master; editing still works; turning it back on allows them again at once | | | |
+| While mirroring, the mirror's Networking switch is grayed out and says Off while mirroring, and comes back on after Stop Mirroring; the master's Mirror OpenPresenter Instance… is grayed out while a mirror is connected | | | |
+| A different version on either side is refused with "It runs another version of OpenPresenter." | | | |
+
 ## Reference hardware
 
 Potato macOS: a ~2015 Intel Mac with macOS 10.15. Potato Windows: a ~2015 Intel laptop with integrated graphics, 8 GB and Windows 10.

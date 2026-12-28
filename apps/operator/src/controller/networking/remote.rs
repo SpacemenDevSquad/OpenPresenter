@@ -5,7 +5,7 @@
 
 use crate::controller::Controller;
 use crate::ui;
-use network::{Event, Identity, RemoteSettings};
+use network::{Event, Identity, PairingSettings};
 use slint::{ComponentHandle, VecModel};
 use std::rc::Rc;
 
@@ -35,9 +35,9 @@ impl Controller {
     }
 
     /// The Remote Controller settings, as saved.
-    pub(crate) fn remote_settings(&self) -> RemoteSettings {
-        RemoteSettings {
-            allow_controller: self.setting_on(CONTROLLER_SETTING),
+    pub(crate) fn remote_settings(&self) -> PairingSettings {
+        PairingSettings {
+            allowed: self.setting_on(CONTROLLER_SETTING),
             allow_new_devices: self.setting_on(ALLOW_NEW_SETTING),
             require_password: self.setting_on(REQUIRE_PASSWORD_SETTING),
             password: self.saved_setting(PASSWORD_SETTING).unwrap_or_default(),
@@ -191,6 +191,10 @@ impl Controller {
                 }
             }
             Event::Action { action, .. } => self.perform_remote_action(action),
+            Event::Mirror(event) => {
+                self.mirror_event(event);
+                return;
+            }
         }
         self.show_remote_devices();
     }
@@ -207,7 +211,7 @@ impl Controller {
         if let Some(ui) = self.ui.upgrade() {
             let settings = ui.global::<ui::NetworkSettings>();
             let remote = self.remote_settings();
-            settings.set_controller(remote.allow_controller);
+            settings.set_controller(remote.allowed);
             settings.set_allow_new(remote.allow_new_devices);
             settings.set_require_password(remote.require_password);
             settings.set_password(remote.password.into());

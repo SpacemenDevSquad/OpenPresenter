@@ -64,9 +64,14 @@ enum Outgoing {
     Shutdown(mpsc::Sender<()>),
 }
 
+/// Where commands go instead of the output engine, while this operator
+/// mirrors another OpenPresenter (ADR-0024).
+type Elsewhere = Box<dyn Fn(Command) + Send>;
+
 /// Handle to the link thread.
 pub struct Link {
     outgoing: mpsc::Sender<Outgoing>,
+    elsewhere: std::sync::Mutex<Option<Elsewhere>>,
 }
 
 impl Link {
@@ -80,13 +85,30 @@ impl Link {
         thread::Builder::new()
             .name("output-link".into())
             .spawn(move || run(&output_arguments, &incoming, &report))?;
-        Ok(Self { outgoing })
+        Ok(Self {
+            outgoing,
+            elsewhere: std::sync::Mutex::new(None),
+        })
     }
 
     /// Sends a command. Commands sent while disconnected are dropped: the
     /// UI resends what matters after reconnecting.
     pub fn send(&self, command: Command) {
+        if let Ok(elsewhere) = self.elsewhere.lock()
+            && let Some(elsewhere) = elsewhere.as_ref()
+        {
+            elsewhere(command);
+            return;
+        }
         let _ = self.outgoing.send(Outgoing::Command(command));
+    }
+
+    /// Hands every command to `elsewhere` instead of the output engine, or
+    /// (`None`) to the output engine again.
+    pub(crate) fn send_elsewhere(&self, elsewhere: Option<Elsewhere>) {
+        if let Ok(mut current) = self.elsewhere.lock() {
+            *current = elsewhere;
+        }
     }
 
     /// Closes the output engine and waits (briefly) until the message is

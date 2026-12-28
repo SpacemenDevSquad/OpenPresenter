@@ -3,6 +3,7 @@
 use crate::color::Color;
 use crate::frame::{Frame, SlideSize};
 use crate::gradient::Gradient;
+use crate::tag::Tag;
 use serde::{Deserialize, Serialize};
 
 /// How a rectangle's outline is drawn.
@@ -40,6 +41,9 @@ pub struct Rectangle {
     /// Hidden with the element list's eye (ADR-0005): drawn nowhere and
     /// never played; the editor can't select or move it.
     pub hidden: bool,
+    /// Its name while open, never saved (ADR-0024).
+    #[serde(skip)]
+    pub tag: Tag,
 }
 
 impl Rectangle {
@@ -47,6 +51,7 @@ impl Rectangle {
     /// the slide, filled with the logo blue, no outline, square corners.
     pub fn new_on(size: SlideSize) -> Self {
         Self {
+            tag: Tag::new(),
             frame: Frame::centered(size, size.width * 2 / 5, size.height * 3 / 10),
             fill: Color::rgb(0x3B, 0x6B, 0xFF),
             gradient: None,
@@ -82,6 +87,9 @@ pub struct Ellipse {
     /// Hidden with the element list's eye (ADR-0005): drawn nowhere and
     /// never played; the editor can't select or move it.
     pub hidden: bool,
+    /// Its name while open, never saved (ADR-0024).
+    #[serde(skip)]
+    pub tag: Tag,
 }
 
 impl Ellipse {
@@ -90,6 +98,7 @@ impl Ellipse {
     pub fn new_on(size: SlideSize) -> Self {
         let across = size.height * 3 / 10;
         Self {
+            tag: Tag::new(),
             frame: Frame::centered(size, across, across),
             fill: Color::rgb(0x3B, 0x6B, 0xFF),
             gradient: None,
@@ -137,6 +146,9 @@ pub struct Shape {
     /// Hidden with the element list's eye (ADR-0005): drawn nowhere and
     /// never played; the editor can't select or move it.
     pub hidden: bool,
+    /// Its name while open, never saved (ADR-0024).
+    #[serde(skip)]
+    pub tag: Tag,
 }
 
 impl Shape {
@@ -146,6 +158,7 @@ impl Shape {
     pub fn new_on(size: SlideSize, kind: ShapeKind) -> Self {
         let across = size.height * 3 / 10;
         Self {
+            tag: Tag::new(),
             kind,
             frame: Frame::centered(size, across, across),
             fill: Color::rgb(0x3B, 0x6B, 0xFF),

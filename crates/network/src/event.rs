@@ -1,6 +1,7 @@
 //! What the server tells the operator.
 
 use crate::RemoteAction;
+use crate::mirror::MirrorEvent;
 
 /// Something that happened on the network. Events arrive on the server's
 /// threads, in the order they happened.
@@ -55,4 +56,6 @@ pub enum Event {
         /// What it asked for.
         action: RemoteAction,
     },
+    /// Something happened with a mirror (ADR-0024).
+    Mirror(MirrorEvent),
 }

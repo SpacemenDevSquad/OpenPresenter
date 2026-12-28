@@ -3,6 +3,7 @@
 // in macros/pinned.slint, its timers (always a list) in timers.slint.
 
 import { ThemeButton } from "../controls/buttons.slint";
+import { Mirroring } from "../mirroring/connect.slint";
 import { Theme } from "../theme/theme.slint";
 
 export global QuickMenu {
@@ -66,9 +67,14 @@ export component PropsMenu inherits Rectangle {
         alignment: center;
         HorizontalLayout {
             alignment: center;
-            ThemeButton {
+            // A mirror can't make props (ADR-0024).
+            if !Mirroring.joined: ThemeButton {
                 text: "Add a Prop";
                 clicked => { root.add-clicked(); }
+            }
+            if Mirroring.joined: Text {
+                text: "No props";
+                color: Theme.muted-text;
             }
         }
     }

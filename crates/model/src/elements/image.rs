@@ -5,6 +5,7 @@ use crate::elements::crop::Crop;
 use crate::elements::shapes::StrokeStyle;
 use crate::frame::{Frame, SlideSize};
 use crate::stored_media::ImageId;
+use crate::tag::Tag;
 use serde::{Deserialize, Serialize};
 
 /// A picture on a slide (ADR-0009), stretched to its frame. It has a
@@ -33,6 +34,9 @@ pub struct ImageBox {
     /// Hidden with the element list's eye (ADR-0005): drawn nowhere and
     /// never played; the editor can't select or move it.
     pub hidden: bool,
+    /// Its name while open, never saved (ADR-0024).
+    #[serde(skip)]
+    pub tag: Tag,
 }
 
 impl ImageBox {
@@ -43,6 +47,7 @@ impl ImageBox {
         let scale =
             (f64::from(size.width) * 0.6 / width).min(f64::from(size.height) * 0.6 / height);
         Self {
+            tag: Tag::new(),
             frame: Frame::centered(
                 size,
                 ((width * scale).round() as u32).max(1),
@@ -64,6 +69,7 @@ impl ImageBox {
     /// ADR-0008).
     pub fn filling(size: SlideSize, image: ImageId) -> Self {
         Self {
+            tag: Tag::new(),
             frame: Frame {
                 x: 0,
                 y: 0,

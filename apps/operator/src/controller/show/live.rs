@@ -60,6 +60,8 @@ impl Controller {
     }
 
     pub(crate) fn send_presentation(&self, keep_live: bool) {
+        // Mirrors see every edit (ADR-0024).
+        self.mirroring_edited();
         let name = self.presentation_name();
         let presentation = self.presentation.clone();
         self.link.send(if keep_live {

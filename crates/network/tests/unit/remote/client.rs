@@ -1,15 +1,12 @@
 //! A remote for tests: makes the channel as the web remote does, then
 //! sends and hears sealed JSON.
 
-use crate::remote::secure::{Channel, from_hex, keys, to_hex};
-use ring::agreement::{EphemeralPrivateKey, UnparsedPublicKey, X25519, agree_ephemeral};
-use ring::rand::SystemRandom;
-use ring::signature::{ED25519, UnparsedPublicKey as SigningKey};
-use std::net::TcpStream;
+use crate::secure::Channel;
+use crate::secure::joining::{self, join};
 use std::time::Duration;
-use tungstenite::{Message, WebSocket, stream::MaybeTlsStream};
+use tungstenite::Message;
 
-pub(crate) type Socket = WebSocket<MaybeTlsStream<TcpStream>>;
+pub(crate) type Socket = joining::Socket;
 
 pub(crate) struct Remote {
     socket: Socket,
@@ -22,13 +19,11 @@ pub(crate) struct Remote {
 
 /// A WebSocket to the server, giving up on reads after a few seconds.
 pub(crate) fn open_socket(port: u16) -> Socket {
-    let address = format!("ws://127.0.0.1:{port}/socket/remote");
-    let (socket, _) = tungstenite::connect(address).expect("connects");
-    if let MaybeTlsStream::Plain(stream) = socket.get_ref() {
-        stream
-            .set_read_timeout(Some(Duration::from_secs(5)))
-            .expect("sets a timeout");
-    }
+    let socket = joining::open("127.0.0.1", port, "/socket/remote").expect("connects");
+    socket
+        .get_ref()
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .expect("sets a timeout");
     socket
 }
 
@@ -43,51 +38,16 @@ pub(crate) fn closes(socket: &mut Socket) -> bool {
     }
 }
 
-fn hex(value: &serde_json::Value) -> Vec<u8> {
-    from_hex(value.as_str().expect("hex text")).expect("hex")
-}
-
 impl Remote {
+    /// Connects and makes the channel as the web remote does.
     pub(crate) fn connect(port: u16) -> Self {
         let mut socket = open_socket(port);
-        let private = EphemeralPrivateKey::generate(&X25519, &SystemRandom::new()).expect("a key");
-        let public = private
-            .compute_public_key()
-            .expect("public")
-            .as_ref()
-            .to_vec();
-        let commitment = keys::commitment(&public);
-        let hello = format!(
-            r#"{{"type":"hello","commitment":"{}"}}"#,
-            to_hex(&commitment)
-        );
-        socket.send(Message::text(hello)).expect("sends");
-        let answer: serde_json::Value = match socket.read().expect("hears") {
-            Message::Text(text) => serde_json::from_str(&text).expect("json"),
-            other => panic!("not the handshake: {other:?}"),
-        };
-        let server_public = hex(&answer["key"]);
-        let identity = hex(&answer["identity"]);
-        SigningKey::new(&ED25519, &identity)
-            .verify(
-                &keys::signed_part(&commitment, &server_public),
-                &hex(&answer["signature"]),
-            )
-            .expect("signed by OpenPresenter");
-        let key = format!(r#"{{"type":"key","key":"{}"}}"#, to_hex(&public));
-        socket.send(Message::text(key)).expect("sends");
-        let transcript = keys::transcript(&public, &server_public, &identity);
-        let session = agree_ephemeral(
-            private,
-            &UnparsedPublicKey::new(&X25519, &server_public),
-            |shared| keys::derive(shared, &transcript),
-        )
-        .expect("agrees");
+        let joined = join(&mut socket).unwrap_or_else(|failure| panic!("joins: {failure:?}"));
         Self {
             socket,
-            channel: Channel::new(&session.to_server, &session.to_client),
-            code: session.code,
-            identity,
+            channel: joined.channel,
+            code: joined.code,
+            identity: joined.identity,
         }
     }
 

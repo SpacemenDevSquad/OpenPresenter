@@ -1,5 +1,18 @@
 use super::*;
 use crate::LiveSlide;
+use crate::pairing::{PairingSettings, PairingState};
+
+fn state(allow_new_devices: bool, require_password: bool) -> PairingState {
+    PairingState {
+        settings: PairingSettings {
+            allowed: true,
+            allow_new_devices,
+            require_password,
+            password: "amen".into(),
+        },
+        ..PairingState::default()
+    }
+}
 
 #[test]
 fn remotes_sign_in_pair_and_ask_for_actions_in_json() {
@@ -125,4 +138,26 @@ fn the_live_slide_names_its_playlist() {
     })
     .expect("writes");
     assert_eq!(nothing["slide"], serde_json::Value::Null);
+}
+
+#[test]
+fn devices_are_told_what_they_may_do() {
+    assert_eq!(
+        Reply::options(&state(true, false)),
+        Reply::Options {
+            controller: true,
+            new_devices: true,
+            password: false
+        }
+    );
+    let mut controller_off = state(true, true);
+    controller_off.settings.allowed = false;
+    assert_eq!(
+        Reply::options(&controller_off),
+        Reply::Options {
+            controller: false,
+            new_devices: false,
+            password: true
+        }
+    );
 }

@@ -20,21 +20,26 @@
 mod address;
 mod error;
 mod event;
+mod mirror;
 mod pages;
+mod pairing;
 mod remote;
+mod secure;
 mod server;
 pub mod web_remote;
 
 pub use address::local_address;
 pub use error::NetworkError;
 pub use event::Event;
+pub use mirror::MirrorEvent;
+pub use mirror::client::{Master, MirrorClient, MirrorEnd, MirrorUpdate};
+pub use pairing::{PairingSettings, Refusal, clean_name};
+pub use remote::RemoteAction;
 pub use remote::controls::{
     Controls, LiveSlide, MacroButton, PropButton, SlideButtons, TimerRow, TimerTime,
 };
-pub use remote::pairing::clean_name;
 pub use remote::playlist::{Playlist, PlaylistItem, PlaylistOffer, PlaylistSource};
-pub use remote::secure::{Identity, IdentityError};
-pub use remote::{RemoteAction, RemoteSettings};
+pub use secure::{Identity, IdentityError};
 pub use server::Server;
 
 /// The test remote the remotes' and the server's tests connect with.

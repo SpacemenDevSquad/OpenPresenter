@@ -5,6 +5,7 @@
 //! screen by macros light up too. Remotes see the same list (ADR-0023).
 
 use crate::controller::Controller;
+use crate::controller::mirroring::wire::QuickAction;
 use crate::controller::show::grid::{THUMBNAIL_SIZE, to_slint_image};
 use crate::previews::{Job, Purpose};
 use crate::ui::{PropEntry, Props};
@@ -29,6 +30,10 @@ pub(crate) struct PropsState {
 impl Controller {
     /// The props came into view: lists them as they are now.
     pub fn props_opened(&mut self) {
+        // A mirror shows its master's (ADR-0024).
+        if self.is_mirror() {
+            return;
+        }
         let props = match self.database().map(|data| data.designs(DesignKind::Prop)) {
             Some(Ok(props)) => props,
             Some(Err(error)) => {
@@ -90,6 +95,15 @@ impl Controller {
 
     /// A prop was clicked: on every display, or off if it is on any.
     pub fn prop_clicked(&mut self, index: usize) {
+        if self.quick_on_master(|menu| {
+            let prop = menu.props.get(index)?;
+            Some(QuickAction::SetProp {
+                id: prop.id,
+                on: !prop.on,
+            })
+        }) {
+            return;
+        }
         if let Some((id, _)) = self.props.listed.get(index) {
             self.set_prop(*id, !self.prop_is_on(*id));
         }
@@ -167,6 +181,7 @@ impl Controller {
                 .set_row_data(index, PropEntry { picture, ..entry });
             if let Some((id, _)) = self.props.listed.get(index) {
                 self.send_prop_picture(*id, image);
+                self.mirroring_prop_drawn(*id, image);
             }
         }
     }

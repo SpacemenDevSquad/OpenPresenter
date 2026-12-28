@@ -24,7 +24,7 @@ fn start(test: &str, port: u16) -> Result<(Server, PathBuf), NetworkError> {
         folder.clone(),
         true,
         identity,
-        RemoteSettings::default(),
+        PairingSettings::default(),
         [],
         |_| {},
     )?;

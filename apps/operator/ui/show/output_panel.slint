@@ -72,6 +72,7 @@ export component OutputPanel inherits Panel {
         if LiveMedia.shown: LiveMediaBar {
             used => { root.focus-keys(); }
         }
+        // On a mirror: the master's (ADR-0024).
         Segments {
             choices: ["Macros", "Props", "Timers"];
             current: Navigation.side-tab;

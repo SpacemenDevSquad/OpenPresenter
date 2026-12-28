@@ -15,7 +15,7 @@ export component ElementTouch inherits TouchArea {
     callback focus-keys();
     // Clicked, not dragged, while it was the one selected already.
     callback clicked-again();
-    enabled: Editor.typing != root.index && !root.element.hidden;
+    enabled: Editor.typing != root.index && !root.element.hidden && !root.element.held;
     mouse-cursor: move;
     property <bool> dragged;
     // A ⌘/Shift-click only changes the selection.

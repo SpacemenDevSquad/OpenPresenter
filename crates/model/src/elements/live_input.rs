@@ -8,6 +8,7 @@ use crate::elements::shapes::StrokeStyle;
 use crate::elements::video::VideoBox;
 use crate::frame::{Frame, SlideSize};
 use crate::stored_media::ImageId;
+use crate::tag::Tag;
 use serde::{Deserialize, Serialize};
 
 /// A camera, capture card, sound input or display, as the system names it
@@ -60,6 +61,9 @@ pub struct LiveInputBox {
     pub crop: Crop,
     /// Hidden with the element list's eye (ADR-0005).
     pub hidden: bool,
+    /// Its name while open, never saved (ADR-0024).
+    #[serde(skip)]
+    pub tag: Tag,
 }
 
 /// What a [`LiveInputBox`] takes in.
@@ -95,6 +99,7 @@ impl LiveInputBox {
     pub fn new_on(size: SlideSize) -> Self {
         let picture = ImageBox::new_on(size, ImageId(String::new()), 16, 9);
         Self {
+            tag: Tag::new(),
             frame: picture.frame,
             kind: LiveKind::None,
             source: None,

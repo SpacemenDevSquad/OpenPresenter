@@ -19,11 +19,12 @@
 //! tab, not just the field's typing.
 
 use crate::controller::Controller;
+use crate::controller::playlist::reflow_rows::{rows_for, text_box_indices};
 use crate::controller::show::slides::changes::locate_slide;
 use crate::ui;
 use crate::ui::ReflowRow;
-use model::{Element, Item, ItemKind, SlideSize};
-use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
+use model::{Element, SlideSize};
+use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -43,6 +44,16 @@ pub(crate) struct ReflowState {
     applying: bool,
     /// The window shows `rows` (given to it once, then changed in place).
     attached: bool,
+    /// The text box being typed in: (slide, element). While mirroring,
+    /// it is held, as a selected element in Edit is (ADR-0024).
+    pub(crate) typing: Option<(usize, usize)>,
+}
+
+impl ReflowState {
+    /// The rows shown.
+    pub(crate) fn rows(&self) -> &VecModel<ReflowRow> {
+        &self.rows
+    }
 }
 
 impl Controller {
@@ -55,7 +66,8 @@ impl Controller {
         let Some(ui) = self.ui.upgrade() else {
             return;
         };
-        let rows = rows_for(&self.shown_items);
+        let mut rows = rows_for(&self.shown_items);
+        self.mark_reflow_held(&mut rows);
         // Changed in place, not replaced: the fields stay, so the one being
         // typed in keeps the cursor (through an undo, say).
         let model = &self.reflow.rows;
@@ -77,12 +89,26 @@ impl Controller {
         }
     }
 
+    /// Forgets what was typed in text box `element` of slide `slide` and
+    /// not applied yet: someone else holds it now (ADR-0024).
+    pub(crate) fn reflow_forget_pending(&mut self, slide: usize, element: usize) {
+        self.reflow
+            .pending
+            .retain(|(pending_slide, pending_element, _)| {
+                (*pending_slide, *pending_element) != (slide, element)
+            });
+    }
+
     /// A field was typed in: applies once typing pauses.
     pub fn reflow_edited(&mut self, row: i32, text: &str) {
         let Some(found) = self.reflow_row(row) else {
             return;
         };
         let (slide, element) = (found.slide as usize, found.element as usize);
+        // Someone else holds it (ADR-0024).
+        if self.reflow_box_held(slide, element).is_some() {
+            return;
+        }
         // The row keeps what was typed (it is only rebuilt by other edits).
         self.reflow.rows.set_row_data(
             row as usize,
@@ -169,8 +195,12 @@ impl Controller {
         let Some(found) = self.reflow_row(row).filter(|found| found.element >= 0) else {
             return;
         };
-        self.reflow_apply();
         let (slide, element) = (found.slide as usize, found.element as usize);
+        // Someone else holds it (ADR-0024).
+        if self.reflow_box_held(slide, element).is_some() {
+            return;
+        }
+        self.reflow_apply();
         let size = self.shown_slide_size(slide);
         let Some(next) = self
             .shown_slide_mut(slide)
@@ -194,8 +224,13 @@ impl Controller {
         else {
             return;
         };
-        self.reflow_apply();
         let slide = found.slide as usize;
+        // Joining changes both slides' boxes: none may be someone else's
+        // (ADR-0024).
+        if self.slide_held(slide - 1) || self.slide_held(slide) {
+            return;
+        }
+        self.reflow_apply();
         if !self.same_deck(slide - 1, slide) {
             return;
         }
@@ -279,104 +314,3 @@ impl Controller {
         }
     }
 }
-
-/// Where `slide`'s text boxes are among its elements.
-fn text_box_indices(slide: &model::Slide) -> Vec<usize> {
-    slide
-        .elements
-        .iter()
-        .enumerate()
-        .filter(|(_, element)| matches!(element, Element::Text(_)))
-        .map(|(index, _)| index)
-        .collect()
-}
-
-/// The rows for `items`: dividers, and each deck's title and slides,
-/// numbered from 1 in every deck.
-fn rows_for(items: &[Item]) -> Vec<ReflowRow> {
-    let mut rows = Vec::new();
-    let mut index = 0usize;
-    for item in items {
-        if let ItemKind::Divider { color } = item.kind {
-            rows.push(ReflowRow {
-                heading: item.title.as_str().into(),
-                divider: true,
-                divider_color: crate::controller::editor::colors::to_slint_color(color),
-                slide: -1,
-                element: -1,
-                ..ReflowRow::default()
-            });
-            continue;
-        }
-        rows.push(ReflowRow {
-            heading: if item.title.is_empty() {
-                "Untitled".into()
-            } else {
-                item.title.as_str().into()
-            },
-            slide: -1,
-            element: -1,
-            ..ReflowRow::default()
-        });
-        for (place, slide) in item.slides.iter().enumerate() {
-            // Every slide of a section has its label (ADR-0005).
-            let section = slide
-                .label
-                .as_ref()
-                .map(|label| crate::controller::editor::colors::to_slint_color(label.color));
-            let label: SharedString = slide
-                .label
-                .as_ref()
-                .map(|label| label.name.as_str().into())
-                .unwrap_or_default();
-            let boxes: Vec<(usize, &str)> = slide
-                .elements
-                .iter()
-                .enumerate()
-                .filter_map(|(element, found)| match found {
-                    // A screen's box showing another slide's text isn't
-                    // its own text (ADR-0010).
-                    Element::Text(text_box) if text_box.text_source.is_none() => {
-                        Some((element, text_box.text.as_str()))
-                    }
-                    _ => None,
-                })
-                .collect();
-            let row = |element: i32, text: &str, first: bool| ReflowRow {
-                heading: SharedString::new(),
-                divider: false,
-                divider_color: slint::Color::default(),
-                slide: index as i32,
-                element,
-                first,
-                joins: place > 0 && element >= 0,
-                disabled: slide.disabled,
-                number: if first {
-                    format!("Slide {}", place + 1).into()
-                } else {
-                    SharedString::new()
-                },
-                label: if first {
-                    label.clone()
-                } else {
-                    SharedString::new()
-                },
-                has_section: section.is_some(),
-                section_color: section.unwrap_or_default(),
-                text: text.into(),
-            };
-            if boxes.is_empty() {
-                rows.push(row(-1, "", true));
-            }
-            for (position, (element, text)) in boxes.iter().enumerate() {
-                rows.push(row(*element as i32, text, position == 0));
-            }
-            index += 1;
-        }
-    }
-    rows
-}
-
-#[cfg(test)]
-#[path = "../../../tests/unit/controller/playlist/reflow.rs"]
-mod tests;

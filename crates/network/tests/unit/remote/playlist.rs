@@ -75,9 +75,9 @@ fn controllers_are_offered_the_playlist_and_fetch_its_pieces() {
         std::env::temp_dir().join(format!("openpresenter-playlist-{}", std::process::id())),
         false,
         crate::Identity::generate().expect("a signing key"),
-        crate::RemoteSettings {
-            allow_controller: true,
-            ..crate::RemoteSettings::default()
+        crate::PairingSettings {
+            allowed: true,
+            ..crate::PairingSettings::default()
         },
         [("tablet".to_string(), "Tablet".to_string())],
         |_| {},

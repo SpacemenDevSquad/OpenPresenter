@@ -49,6 +49,7 @@ impl LibraryDeck {
     /// (its category isn't part of it).
     pub fn to_item(&self) -> Item {
         Item {
+            tag: crate::Tag::new(),
             title: self.title.clone(),
             kind: ItemKind::Deck,
             slides: self.slides.clone(),

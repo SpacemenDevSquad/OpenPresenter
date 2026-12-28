@@ -6,19 +6,18 @@
 // hears, in that feature's folder.
 
 import { Palette } from "std-widgets.slint";
-import { CategoryDialog, ChooseCategory } from "dialogs/category.slint";
-import { AreYouSure, ConfirmDialog } from "dialogs/confirm.slint";
-import { MessageDialog, MessageOverlay, MessageWindow } from "dialogs/message.slint";
-import { ConflictDialog, SameTitle } from "dialogs/conflict.slint";
-import { NameDialog, TypeName } from "dialogs/name.slint";
-import { ChooseMedia, MediaDialog, StoredEntry } from "dialogs/stored_media.slint";
-import { TranslationDialog, TranslationDialogView, TranslationRow } from "settings/translation_dialog.slint";
-import { BibleVerses, VerseRow, VerseTranslationRow, VersesDialogView } from "library/verses_dialog.slint";
-import { ProgressDialog, ShowProgress } from "dialogs/progress.slint";
-import { ChooseBackup, RestoreDialog } from "dialogs/restore.slint";
-import { ChooseTheme, ThemeDialog } from "dialogs/theme.slint";
-import { UpdateDialog, UpdateNotice } from "dialogs/update.slint";
-import { AddDisplayDialog, EditDisplayDialog, KeepDisplayDialog } from "displays/dialogs.slint";
+import { CategoryDialog } from "dialogs/category.slint";
+import { ConfirmDialog } from "dialogs/confirm.slint";
+import { MessageDialog, MessageWindow } from "dialogs/message.slint";
+import { ConflictDialog } from "dialogs/conflict.slint";
+import { NameDialog } from "dialogs/name.slint";
+import { MediaDialog, StoredEntry } from "dialogs/stored_media.slint";
+import { TranslationDialog, TranslationRow } from "settings/translation_dialog.slint";
+import { BibleVerses, VerseRow, VerseTranslationRow } from "library/verses_dialog.slint";
+import { ProgressDialog } from "dialogs/progress.slint";
+import { RestoreDialog } from "dialogs/restore.slint";
+import { ThemeDialog } from "dialogs/theme.slint";
+import { UpdateDialog } from "dialogs/update.slint";
 import { DisplayData, Displays } from "displays/displays.slint";
 import { SlideEditor } from "editor/slide_editor.slint";
 import { Looks } from "editor/looks.slint";
@@ -26,8 +25,7 @@ import { ElementConfig } from "editor/config_state.slint";
 import { Editor } from "editor/state.slint";
 import { DesignData, EditorElement, GuideLine, KindRow, LinePiece, PointPlace, SelectionRect } from "editor/types.slint";
 import { Files } from "files/files.slint";
-import { ImportingNotice } from "files/importing.slint";
-import { AddSong, ChooseImport, PasteLyrics } from "library/adding.slint";
+import { AddSong } from "library/adding.slint";
 import { CategoryRow, Library, LibraryRow } from "library/library.slint";
 import { MacrosView } from "macros/macros_tab.slint";
 import { HotkeyRow, MacroBlock, MacroEntry, Macros } from "macros/state.slint";
@@ -42,15 +40,17 @@ import { CommandRow, Commands } from "settings/commands.slint";
 import { CreditRow, Credits } from "settings/credits.slint";
 import { DeckSettings } from "settings/deck.slint";
 import { NetworkSettings, RemoteDeviceRow } from "settings/network.slint";
+import { MirroringSettings } from "settings/mirroring.slint";
+import { Mirroring } from "mirroring/connect.slint";
+import { PersonIcon } from "mirroring/people.slint";
+import { Toasts, ToastRow } from "window/toasts.slint";
 import { CustomSize, SlideSizes } from "settings/slide_sizes.slint";
-import { NewRatioDialog } from "settings/new_ratio_dialog.slint";
 import { DeveloperSettings } from "settings/developer.slint";
 import { SavingSettings } from "settings/saving.slint";
 import { SettingsTab } from "settings/settings_tab.slint";
 import { UpdateSettings } from "settings/updates.slint";
 import { MaintenanceSettings } from "settings/maintenance.slint";
 import { QuickTimers, TimerEntry } from "show/timers.slint";
-import { TimerDialog } from "show/timer_dialog.slint";
 import { VideoSettings } from "settings/video.slint";
 import { MediaSettings } from "settings/media.slint";
 import { LiveKeys } from "show/live_keys.slint";
@@ -66,10 +66,11 @@ import { Backdrop, Theme } from "theme/theme.slint";
 import { AppActions } from "window/actions.slint";
 import { Navigation } from "window/navigation.slint";
 import { ConnectionState, Status } from "window/status.slint";
+import { OpenDialogs } from "window/dialogs.slint";
 import { FileChoice, Submenus } from "window/submenus.slint";
 import { TopBar } from "window/top_bar.slint";
 
-export { CustomSize, SlideSizes, Navigation, AppActions, Status, Files, Show, OutputPreview, LiveMedia, Playlist, Reflow, Library, AddSong, Displays, CategoryDialog, ThemeDialog, ConflictDialog, ConfirmDialog, MessageDialog, MessageWindow, NameDialog, ProgressDialog, RestoreDialog, MediaDialog, StoredEntry, TranslationDialog, TranslationRow, BibleVerses, VerseRow, VerseTranslationRow, SlideLabels, RecentLabel, UpdateDialog, DeckSettings, MediaSettings, VideoSettings, AudioSettings, SavingSettings, BackupSettings, UpdateSettings, NetworkSettings, RemoteDeviceRow, DeveloperSettings, MaintenanceSettings, Credits, ConnectionState, DisplayData, CategoryRow, CreditRow, Theme, QuickMenu, QuickTimers, TimerEntry, Props, PropEntry, Sizes, Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, ElementConfig, Looks, EditorElement, SelectionRect, DesignData, GuideLine, LinePiece, PointPlace, PlaybackWindow, SkipData }
+export { CustomSize, SlideSizes, Navigation, AppActions, Status, Files, Show, OutputPreview, LiveMedia, Playlist, Reflow, Library, AddSong, Displays, CategoryDialog, ThemeDialog, ConflictDialog, ConfirmDialog, MessageDialog, MessageWindow, NameDialog, ProgressDialog, RestoreDialog, MediaDialog, StoredEntry, TranslationDialog, TranslationRow, BibleVerses, VerseRow, VerseTranslationRow, SlideLabels, RecentLabel, UpdateDialog, DeckSettings, MediaSettings, VideoSettings, AudioSettings, SavingSettings, BackupSettings, UpdateSettings, NetworkSettings, RemoteDeviceRow, MirroringSettings, Mirroring, PersonIcon, Toasts, ToastRow, DeveloperSettings, MaintenanceSettings, Credits, ConnectionState, DisplayData, CategoryRow, CreditRow, Theme, QuickMenu, QuickTimers, TimerEntry, Props, PropEntry, Sizes, Commands, CommandRow, HotkeyRow, KindRow, Macros, MacroBlock, MacroEntry, ReflowRow, LibraryRow, PlaylistRow, SlideData, ItemData, Editor, ElementConfig, Looks, EditorElement, SelectionRect, DesignData, GuideLine, LinePiece, PointPlace, PlaybackWindow, SkipData }
 
 export component AppWindow inherits Window {
     title: root.window-title;
@@ -105,21 +106,26 @@ export component AppWindow inherits Window {
     changed settings-page => { Macros.stop-recording(); }
 
     MenuBar {
+        // A mirror's playlist is its master's, and its library is set
+        // aside (ADR-0024).
         Menu {
             title: "File";
             MenuItem {
                 title: "New";
+                enabled: !Mirroring.joined;
                 shortcut: Commands.new;
                 activated => { Files.new(); }
             }
             MenuItem {
                 title: "Open…";
+                enabled: !Mirroring.joined;
                 shortcut: Commands.open;
                 activated => { Files.open(); }
             }
             // The last playlists opened or saved, newest first (ADR-0004).
             Menu {
                 title: "Open Recent";
+                enabled: !Mirroring.joined;
                 for name[index] in Files.recent: MenuItem {
                     title: name;
                     activated => { submenus.choose(FileChoice.open-recent, index); }
@@ -137,12 +143,14 @@ export component AppWindow inherits Window {
             }
             MenuItem {
                 title: "Save As…";
+                enabled: !Mirroring.joined;
                 shortcut: Commands.save-as;
                 activated => { Files.save-as(); }
             }
             MenuSeparator {}
             Menu {
                 title: "Import to Library";
+                enabled: !Mirroring.joined;
                 MenuItem {
                     title: "Text File…";
                     shortcut: Commands.import-text;
@@ -176,6 +184,7 @@ export component AppWindow inherits Window {
             }
             Menu {
                 title: "Import Playlist";
+                enabled: !Mirroring.joined;
                 MenuItem {
                     title: "OpenPresenter Bundle (.opb)…";
                     shortcut: Commands.import-bundle;
@@ -189,6 +198,7 @@ export component AppWindow inherits Window {
             }
             Menu {
                 title: "Export Playlist";
+                enabled: !Mirroring.joined;
                 MenuItem {
                     title: "OpenPresenter Bundle (.opb)…";
                     shortcut: Commands.export-bundle;
@@ -197,6 +207,7 @@ export component AppWindow inherits Window {
             }
             MenuItem {
                 title: "Import Macro…";
+                enabled: !Mirroring.joined;
                 shortcut: Commands.import-macro;
                 activated => { Files.import-macro(); }
             }
@@ -255,14 +266,14 @@ export component AppWindow inherits Window {
                 shortcut: Commands.tab-edit;
                 activated => { Navigation.current-tab = 1; }
             }
-            MenuItem {
+            if !Mirroring.joined: MenuItem {
                 title: "Overlays";
                 shortcut: Commands.tab-overlays;
                 activated => { Navigation.current-tab = 2; }
             }
             // Macros comes before Settings, as the tabs do (Settings
             // keeps its tab number 3; Macros is 4).
-            MenuItem {
+            if !Mirroring.joined: MenuItem {
                 title: "Macros";
                 shortcut: Commands.tab-macros;
                 activated => { Navigation.current-tab = 4; }
@@ -274,9 +285,22 @@ export component AppWindow inherits Window {
             }
             MenuSeparator {}
             MenuItem {
-                title: "Show or Hide Library";
+                title: Mirroring.joined ? "Show or Hide Playlist" : "Show or Hide Library";
                 shortcut: Commands.library;
                 activated => { Library.toggle(); }
+            }
+        }
+        // Mirroring another OpenPresenter (ADR-0024).
+        Menu {
+            title: "Connection";
+            if !Mirroring.joined: MenuItem {
+                title: "Mirror OpenPresenter Instance…";
+                enabled: !Mirroring.hosting;
+                activated => { Mirroring.open-dialog(); }
+            }
+            if Mirroring.joined: MenuItem {
+                title: "Stop Mirroring";
+                activated => { Mirroring.stop(); }
             }
         }
         // On macOS this becomes the system's Window menu, which adds Fill,
@@ -355,27 +379,6 @@ export component AppWindow inherits Window {
             if Navigation.current-tab == 3: SettingsTab {}
         }
 
-        // Only one of these is open at a time.
-        if Displays.add-dialog-open: AddDisplayDialog {}
-        if Displays.edit-label != "": EditDisplayDialog {}
-        if Displays.trial-display != "": KeepDisplayDialog {}
-        if AddSong.import-open: ChooseImport {}
-        if AddSong.paste-open: PasteLyrics {}
-        if CategoryDialog.open: ChooseCategory {}
-        if Files.importing: ImportingNotice {}
-        if ThemeDialog.open: ChooseTheme {}
-        if ConflictDialog.open: SameTitle {}
-        if UpdateDialog.open: UpdateNotice {}
-        if ConfirmDialog.open: AreYouSure {}
-        if NameDialog.open: TypeName {}
-        if QuickTimers.dialog-open: TimerDialog {}
-        if SlideSizes.dialog-open: NewRatioDialog {}
-        if RestoreDialog.open: ChooseBackup {}
-        if MediaDialog.open: ChooseMedia {}
-        if TranslationDialog.open: TranslationDialogView {}
-        if BibleVerses.open: VersesDialogView {}
-        if ProgressDialog.open: ShowProgress {}
-        // Over every other dialog: it may be about one of them.
-        if MessageDialog.open: MessageOverlay {}
+        OpenDialogs {}
     }
 }

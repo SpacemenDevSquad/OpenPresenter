@@ -46,6 +46,15 @@ impl Controller {
     /// (no double runs from a panicked double click). Runs started by
     /// blocks don't count: they are separate.
     pub fn macros_run_pinned(&mut self, index: usize) {
+        // On a mirror, the master's (ADR-0024).
+        if self.quick_on_master(|menu| {
+            let entry = menu.macros.get(index)?;
+            Some(crate::controller::mirroring::wire::QuickAction::RunMacro(
+                entry.id,
+            ))
+        }) {
+            return;
+        }
         let Some(id) = self
             .macros
             .list

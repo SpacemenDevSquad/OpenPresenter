@@ -103,6 +103,10 @@ impl Controller {
     /// (ADR-0005): it is hidden (drawn nowhere, never played, and taken out
     /// of the selection) or shown again. Saved, so it can be undone.
     pub fn editor_toggle_hidden(&mut self, index: usize) {
+        // Someone else holds it (ADR-0024).
+        if self.element_held(index).is_some() {
+            return;
+        }
         if self.editor.typing == Some(index) {
             self.end_typing();
         }
@@ -123,6 +127,11 @@ impl Controller {
     /// element `from` goes to `to` (both counted back to front), in front
     /// of or behind the others, and is selected.
     pub fn editor_move_layer(&mut self, from: usize, to: usize) {
+        // The moved element is selected, which it can't be while someone
+        // else holds it (ADR-0024).
+        if self.element_held(from).is_some() {
+            return;
+        }
         self.end_typing();
         let Some(slide) = self.editor_slide_mut() else {
             return;
@@ -146,6 +155,10 @@ impl Controller {
     pub(crate) fn show_editor_elements(&self) {
         self.show_line_points();
         let selected_line = self.selected_line();
+        let held: Vec<Option<slint::Color>> =
+            (0..self.editor_slide().map_or(0, |slide| slide.elements.len()))
+                .map(|index| self.element_held(index))
+                .collect();
         let rows: Vec<EditorElement> = self
             .editor_slide()
             .map(|slide| {
@@ -169,6 +182,10 @@ impl Controller {
                             }
                         }
                         row.selected = self.editor.selected.contains(&index);
+                        if let Some(color) = held.get(index).copied().flatten() {
+                            row.held = true;
+                            row.held_color = color;
+                        }
                         if let Some(sprite) = self.editor.sprites.get(&index) {
                             row.sprite = sprite.clone();
                             row.has_sprite = true;

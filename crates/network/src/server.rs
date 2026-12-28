@@ -1,25 +1,26 @@
 //! Starting and stopping the server, and telling it about changes.
 
+use crate::mirror::{self, serving};
+use crate::pairing::{PairingSettings, PairingState};
 use crate::remote::connection;
 use crate::remote::controls::{ControlState, Controls, Picture};
 use crate::remote::pictures::jpeg_base64;
 use crate::remote::playlist::PlaylistOffer;
-use crate::remote::{RemoteSettings, RemoteState};
 use crate::{Event, Identity, NetworkError, pages};
 use axum::Router;
 use axum::extract::State;
 use axum::extract::ws::WebSocketUpgrade;
 use axum::response::Response;
 use axum::routing::get;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io::ErrorKind;
 use std::net::{Ipv4Addr, SocketAddr, TcpListener};
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use tokio::runtime::Runtime;
-use tokio::sync::watch;
+use tokio::sync::{mpsc, watch};
 
 /// Where remotes open their WebSocket.
 const REMOTE_SOCKET: &str = "/socket/remote";
@@ -35,7 +36,12 @@ const STOP_TIME: Duration = Duration::from_secs(1);
 /// What every connection shares.
 pub(crate) struct Shared {
     /// The remote settings and paired devices. Connections watch it.
-    pub(crate) remote: watch::Sender<RemoteState>,
+    pub(crate) remote: watch::Sender<PairingState>,
+    /// The Mirroring settings and paired mirrors (ADR-0024). Mirrors'
+    /// connections watch it.
+    pub(crate) mirror: watch::Sender<PairingState>,
+    /// Where to put messages for each signed-in mirror, by connection.
+    pub(crate) mirrors: Mutex<HashMap<u64, mpsc::UnboundedSender<Vec<u8>>>>,
     /// What signed-in Controllers see. Connections watch it.
     pub(crate) controls: watch::Sender<ControlState>,
     /// OpenPresenter's UI theme, which every device is told and follows.
@@ -77,7 +83,7 @@ impl Server {
         web_files: PathBuf,
         hosting: bool,
         identity: Identity,
-        remote: RemoteSettings,
+        remote: PairingSettings,
         devices: impl IntoIterator<Item = (String, String)>,
         events: impl Fn(Event) + Send + Sync + 'static,
     ) -> Result<Self, NetworkError> {
@@ -99,13 +105,15 @@ impl Server {
             .enable_time()
             .build()
             .map_err(NetworkError::Threads)?;
-        let state = RemoteState {
+        let state = PairingState {
             settings: remote,
             devices: devices.into_iter().collect(),
             stopped_pairings: HashSet::new(),
         };
         let shared = Arc::new(Shared {
             remote: watch::Sender::new(state),
+            mirror: watch::Sender::new(PairingState::default()),
+            mirrors: Mutex::new(HashMap::new()),
             controls: watch::Sender::new(ControlState::default()),
             theme: watch::Sender::new(DEFAULT_THEME.to_owned()),
             playlist: watch::Sender::new(Arc::new(PlaylistOffer::Nothing)),
@@ -124,6 +132,7 @@ impl Server {
                 pages::only_while_hosting,
             ))
             .route(REMOTE_SOCKET, get(remote_socket))
+            .route(mirror::MIRROR_SOCKET, get(mirror_socket))
             .with_state(Arc::clone(&shared));
         let listener = {
             let _inside = runtime.enter();
@@ -150,7 +159,7 @@ impl Server {
 
     /// Changes how remotes may connect. Devices that may no longer stay are
     /// signed out.
-    pub fn set_remote(&self, settings: RemoteSettings) {
+    pub fn set_remote(&self, settings: PairingSettings) {
         self.shared
             .remote
             .send_modify(|state| state.settings = settings);
@@ -239,6 +248,54 @@ impl Server {
         });
     }
 
+    /// Changes how mirrors may connect, and which are paired (their
+    /// secrets and names). Mirrors that may no longer stay are signed out.
+    pub fn set_mirroring(
+        &self,
+        settings: PairingSettings,
+        devices: impl IntoIterator<Item = (String, String)>,
+    ) {
+        let devices = devices.into_iter().collect();
+        self.shared.mirror.send_modify(|state| {
+            state.settings = settings;
+            state.devices = devices;
+        });
+    }
+
+    /// Stops the mirror pairing on `connection`: it is told, and its
+    /// connection closes.
+    pub fn stop_mirror_pairing(&self, connection: u64) {
+        self.shared.mirror.send_modify(|state| {
+            state.stopped_pairings.insert(connection);
+        });
+    }
+
+    /// Sends `bytes` to the signed-in mirror on `connection`, if it is still
+    /// there.
+    pub fn send_to_mirror(&self, connection: u64, bytes: Vec<u8>) {
+        if let Some(outbox) = self.mirror_outboxes().get(&connection) {
+            let _ = outbox.send(bytes);
+        }
+    }
+
+    /// Sends `bytes` to every signed-in mirror but the one on `except`.
+    pub fn send_to_mirrors(&self, bytes: &[u8], except: Option<u64>) {
+        for (connection, outbox) in self.mirror_outboxes().iter() {
+            if Some(*connection) != except {
+                let _ = outbox.send(bytes.to_vec());
+            }
+        }
+    }
+
+    fn mirror_outboxes(
+        &self,
+    ) -> std::sync::MutexGuard<'_, HashMap<u64, mpsc::UnboundedSender<Vec<u8>>>> {
+        self.shared
+            .mirrors
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
     /// Stops listening and closes every connection. The port is free again
     /// when this returns.
     pub fn stop(mut self) {
@@ -263,6 +320,13 @@ async fn remote_socket(upgrade: WebSocketUpgrade, State(shared): State<Arc<Share
     upgrade
         .max_message_size(LARGEST_REMOTE_MESSAGE)
         .on_upgrade(move |socket| connection::serve(socket, shared))
+}
+
+async fn mirror_socket(upgrade: WebSocketUpgrade, State(shared): State<Arc<Shared>>) -> Response {
+    upgrade
+        .max_message_size(mirror::LARGEST_MESSAGE)
+        .max_frame_size(mirror::LARGEST_MESSAGE)
+        .on_upgrade(move |socket| serving::serve(socket, shared))
 }
 
 #[cfg(test)]

@@ -37,6 +37,8 @@ impl Controller {
     /// Hands the server what Controllers see now. It sends nothing if
     /// nothing changed.
     pub(crate) fn send_controls(&self) {
+        // Mirrors see the same quick menu (ADR-0024).
+        self.mirroring_quick_changed();
         if !self.network.controls_ready {
             return;
         }

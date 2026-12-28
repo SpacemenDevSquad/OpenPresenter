@@ -22,13 +22,17 @@ impl Controller {
             LinkEvent::Welcome(state) => self.welcome(*state),
             LinkEvent::Event(Event::PresentationChanged { name, presentation }) => {
                 // Usually our own presentation coming back; another client
-                // (later, a remote) may also have loaded one.
-                if presentation != self.presentation {
+                // (later, a remote) may also have loaded one. A mirror's
+                // playlist is its master's (ADR-0024).
+                if presentation != self.presentation && !self.is_mirror() {
                     self.adopt(&name, presentation);
                 }
             }
+            // A mirror shows what is live on its master (ADR-0024).
+            LinkEvent::Event(Event::LiveChanged(_)) if self.is_mirror() => {}
             LinkEvent::Event(Event::LiveChanged(live)) => {
                 self.live = live;
+                self.mirroring_live_changed();
                 self.show_live();
                 // Converted videos' copies go once off screen (ADR-0011).
                 self.delete_old_copies();

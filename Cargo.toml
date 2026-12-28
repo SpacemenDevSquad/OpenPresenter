@@ -121,13 +121,13 @@ getrandom = "0.4"
 # on keys, Ed25519 to sign OpenPresenter's half, HKDF and ChaCha20-Poly1305.
 # ureq's HTTPS already builds it.
 ring = "0.17"
-# A WebSocket client for the network crate's tests (tests only). axum's
-# WebSockets are built on it.
+# A WebSocket client: mirrors connecting to another OpenPresenter (ADR-0024),
+# and the network crate's tests. axum's WebSockets are built on it.
 tungstenite = { version = "0.29", default-features = false, features = ["handshake"] }
 # The icon inside the Windows programs (build scripts only, ADR-0017).
 winresource = { version = "0.1", default-features = false }
 
-# .opp presentation files (ADR-0004)
+# .opp presentation files (ADR-0004), and mirrors' messages (ADR-0024)
 postcard = { version = "1", default-features = false, features = ["use-std"] }
 brotli = "9"
 

@@ -8,6 +8,7 @@ use crate::elements::live_input::{LiveInputBox, LiveKind};
 use crate::elements::shapes::{Ellipse, Rectangle, Shape};
 use crate::elements::video::VideoBox;
 use crate::frame::Frame;
+use crate::tag::Tag;
 use crate::text::effects::{LetterOutline, TextShadow};
 use crate::text::style::{TextSpan, TextStyle};
 use crate::text::text_box::TextBox;
@@ -66,6 +67,36 @@ impl Element {
             Self::Shape(shape) => &mut shape.frame,
             Self::LiveInput(live) => &mut live.frame,
             Self::Line(line) => &mut line.frame,
+        }
+    }
+
+    /// Its name while open (ADR-0024), to change it.
+    pub fn tag_mut(&mut self) -> &mut Tag {
+        match self {
+            Self::Text(text_box) => &mut text_box.tag,
+            Self::Rectangle(rectangle) => &mut rectangle.tag,
+            Self::Image(image) => &mut image.tag,
+            Self::Video(video) => &mut video.tag,
+            Self::Audio(audio) => &mut audio.tag,
+            Self::Ellipse(ellipse) => &mut ellipse.tag,
+            Self::Shape(shape) => &mut shape.tag,
+            Self::LiveInput(live) => &mut live.tag,
+            Self::Line(line) => &mut line.tag,
+        }
+    }
+
+    /// Its name while open (ADR-0024).
+    pub fn tag(&self) -> Tag {
+        match self {
+            Self::Text(text_box) => text_box.tag,
+            Self::Rectangle(rectangle) => rectangle.tag,
+            Self::Image(image) => image.tag,
+            Self::Video(video) => video.tag,
+            Self::Audio(audio) => audio.tag,
+            Self::Ellipse(ellipse) => ellipse.tag,
+            Self::Shape(shape) => shape.tag,
+            Self::LiveInput(live) => live.tag,
+            Self::Line(line) => line.tag,
         }
     }
 

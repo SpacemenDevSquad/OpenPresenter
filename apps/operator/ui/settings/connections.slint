@@ -1,17 +1,19 @@
-// Settings → Connections: displays, networking and remote control, on one
-// page to scroll through; the sidebar's section names jump to their part.
+// Settings → Connections: displays, networking, mirroring and remote
+// control, on one page to scroll through; the sidebar's section names jump
+// to their part.
 
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme/theme.slint";
 import { Navigation } from "../window/navigation.slint";
 import { DisplaysPage } from "displays.slint";
+import { MirroringOptions } from "mirroring.slint";
 import { NetworkOptions } from "network.slint";
 import { RemoteOptions } from "remote.slint";
 import { WebRemoteOptions } from "web_remote.slint";
 
 export component ConnectionsPage inherits ScrollView {
     property <int> jump: Navigation.settings-jump;
-    property <length> target: [displays-section.y, network-section.y, remote-section.y][Navigation.settings-section];
+    property <length> target: [displays-section.y, network-section.y, mirroring-section.y, remote-section.y][Navigation.settings-section];
     changed jump => {
         self.content-y = -Math.min(self.target, Math.max(0px, self.content-height - self.visible-height));
     }
@@ -24,6 +26,8 @@ export component ConnectionsPage inherits ScrollView {
         Rectangle { height: 1px; background: Theme.line; }
         network-section := NetworkOptions {}
         WebRemoteOptions {}
+        Rectangle { height: 1px; background: Theme.line; }
+        mirroring-section := MirroringOptions {}
         Rectangle { height: 1px; background: Theme.line; }
         remote-section := RemoteOptions {}
     }

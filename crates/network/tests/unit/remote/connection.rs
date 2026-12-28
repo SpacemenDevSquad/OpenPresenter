@@ -3,16 +3,16 @@
 use super::*;
 use crate::test_remote::{Remote, closes, open_socket};
 use crate::{
-    Controls, Identity, MacroButton, PropButton, RemoteAction, RemoteSettings, Server,
+    Controls, Identity, MacroButton, PairingSettings, PropButton, RemoteAction, Server,
     SlideButtons, TimerRow, TimerTime,
 };
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, SystemTime};
 use tungstenite::Message;
 
-fn settings(allow_new_devices: bool, password: &str) -> RemoteSettings {
-    RemoteSettings {
-        allow_controller: true,
+fn settings(allow_new_devices: bool, password: &str) -> PairingSettings {
+    PairingSettings {
+        allowed: true,
         allow_new_devices,
         require_password: !password.is_empty(),
         password: password.into(),
@@ -21,7 +21,7 @@ fn settings(allow_new_devices: bool, password: &str) -> RemoteSettings {
 
 fn start(
     test: &str,
-    remote: RemoteSettings,
+    remote: PairingSettings,
     devices: &[(&str, &str)],
 ) -> (Server, Receiver<Event>) {
     let folder = std::env::temp_dir().join(format!(
@@ -174,7 +174,7 @@ fn controllers_turned_off_are_signed_out_and_devices_see_it() {
     );
     tablet.hear_controls();
     let (mut watching, _) = Remote::with_options(server.port());
-    server.set_remote(RemoteSettings::default());
+    server.set_remote(PairingSettings::default());
     assert_eq!(tablet.hear()["reason"], "controller_off");
     let options = watching.hear();
     assert_eq!(options["type"], "options");

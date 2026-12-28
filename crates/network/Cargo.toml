@@ -11,6 +11,11 @@ publish.workspace = true
 
 [dependencies]
 axum.workspace = true
+# What a mirror sends and is sent (ADR-0024): postcard, as files are, and
+# a mirror connects with tungstenite.
+model.workspace = true
+postcard.workspace = true
+tungstenite.workspace = true
 getrandom.workspace = true
 # Props' pictures as small JPEGs for Controllers.
 image.workspace = true
@@ -26,9 +31,6 @@ https.workspace = true
 zip.workspace = true
 # Only chooses zip's inflate backend; not used directly.
 flate2.workspace = true
-
-[dev-dependencies]
-tungstenite.workspace = true
 
 [lints]
 workspace = true

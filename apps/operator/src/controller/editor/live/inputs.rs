@@ -1,5 +1,6 @@
 //! The cameras, displays and sound inputs to choose from.
 
+use crate::controller::Controller;
 use model::InputDevice;
 use slint::SharedString;
 
@@ -18,18 +19,16 @@ pub(crate) struct LiveChoices {
 }
 
 /// Lists the cameras and sound inputs on a background thread, then hands
-/// them to the controller.
-pub(crate) fn list_inputs() {
+/// them to `listed` on the window's thread.
+pub(crate) fn list_inputs(listed: impl FnOnce(&mut Controller, LiveInputs) + Send + 'static) {
     let spawned = std::thread::Builder::new()
         .name("input-devices".into())
-        .spawn(|| {
+        .spawn(move || {
             let inputs = LiveInputs {
                 cameras: media::video_inputs(),
                 sounds: media::sound_inputs(),
             };
-            crate::controller::with_controller_later(move |controller| {
-                controller.live_inputs_listed(inputs)
-            });
+            crate::controller::with_controller_later(move |controller| listed(controller, inputs));
         });
     if let Err(error) = spawned {
         tracing::warn!(%error, "couldn't list cameras and sound inputs");

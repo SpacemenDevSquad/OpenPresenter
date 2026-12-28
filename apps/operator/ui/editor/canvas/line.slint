@@ -42,6 +42,11 @@ export component LineBody inherits Rectangle {
             height: 1px;
             background: Theme.outline;
         }
+        // Someone else's (ADR-0024): along the middle in their color.
+        if root.element.held: Rectangle {
+            height: 2px;
+            background: root.element.held-color;
+        }
         ElementTouch {
             element: root.element;
             index: root.index;

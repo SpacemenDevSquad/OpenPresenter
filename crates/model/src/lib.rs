@@ -46,6 +46,7 @@ mod macros;
 mod presentation;
 mod slides;
 mod stored_media;
+mod tag;
 mod text;
 mod timers;
 mod transitions;
@@ -77,6 +78,7 @@ pub use slides::slide::{Slide, slides_from_text};
 pub use stored_media::{
     ImageId, ImageKind, MediaHasher, MediaId, MediaKind, MediaState, StoredImage, StoredMedia,
 };
+pub use tag::{Tag, retag_copies};
 pub use text::effects::{LetterOutline, TextShadow};
 pub use text::families::font_families_used;
 pub use text::style::{TextAlignment, TextRaise, TextSpan, TextStyle, VerticalAlignment};

@@ -236,6 +236,7 @@ fn picture_job(version: u64, index: usize, image: ImageId, width: u32, height: u
     Job {
         purpose: Purpose::StoredPicture { version, index },
         slide: Slide {
+            tag: model::Tag::new(),
             elements: vec![Element::Image(picture)],
             label: None,
             disabled: false,

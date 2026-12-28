@@ -1,0 +1,81 @@
+// The devices paired, and those pairing now with the code to compare with
+// the one on their screens (first): Remote Controller's and Mirroring's.
+
+import { TimerButton } from "../show/timers.slint";
+import { Theme } from "../theme/theme.slint";
+import { RemoteDeviceRow } from "network.slint";
+
+// A box of a fixed size that scrolls on its own, like Settings →
+// Library's categories: pairing devices never stretches the page.
+export component DeviceList inherits Rectangle {
+    in property <[RemoteDeviceRow]> devices;
+    // Shown while there are none.
+    in property <string> empty-text;
+    // A paired one's Remove (its `id`), and a pairing one's Stop Pairing
+    // (its `connection`).
+    callback remove(int);
+    callback stop-pairing(int);
+    width: 460px;
+    height: 200px;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: Theme.line;
+    clip: true;
+    if root.devices.length == 0: Text {
+        width: parent.width;
+        height: parent.height;
+        text: root.empty-text;
+        color: Theme.muted-text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    if root.devices.length > 0: Flickable {
+        content-height: root.devices.length * 44px + 8px;
+        for device[index] in root.devices: Rectangle {
+            y: 4px + index * 44px;
+            height: 44px;
+            width: parent.width;
+            // A thin line between rows.
+            if index > 0: Rectangle {
+                x: 12px;
+                y: 0px;
+                width: parent.width - 24px;
+                height: 1px;
+                background: Theme.line;
+            }
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 6px;
+                spacing: 10px;
+                Text {
+                    horizontal-stretch: 1;
+                    text: device.name;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                Text {
+                    text: device.pairing-code != "" ? "PAIRING: " + device.pairing-code
+                        : device.connected ? "Connected" : "Disconnected";
+                    color: device.pairing-code != "" ? Theme.ok : device.connected ? Theme.accent : Theme.live;
+                    font-weight: device.pairing-code != "" ? 600 : 400;
+                    vertical-alignment: center;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    TimerButton {
+                        label: device.pairing-code == "" ? "Remove" : "Stop Pairing";
+                        commands: "M 5 7 L 19 7 M 10 7 L 10 4 L 14 4 L 14 7 M 7 7 L 8 20 L 16 20 L 17 7";
+                        clicked => {
+                            if (device.pairing-code == "") {
+                                root.remove(device.id);
+                            } else {
+                                root.stop-pairing(device.connection);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -25,7 +25,7 @@ pub(crate) mod gradients;
 pub(crate) mod layers;
 pub(crate) mod line_points;
 pub(crate) mod lines;
-mod live;
+pub(crate) mod live;
 pub(crate) mod live_text;
 pub(crate) mod media;
 pub(crate) mod moving;

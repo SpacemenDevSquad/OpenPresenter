@@ -18,6 +18,10 @@ export struct ReflowRow {
     has-section: bool,
     section-color: color,
     text: string,
+    // Someone else is typing in this box while mirroring (ADR-0024): it
+    // can't be typed in here, and is outlined in their color.
+    held: bool,
+    held-color: color,
 }
 
 // The Reflow tab: every slide's text (ADR-0006).
@@ -30,6 +34,8 @@ export global Reflow {
     in property <int> focus-serial;
     callback edited(int, string);
     callback focused(int);
+    // Typing in a row began (`true`) or ended; -1 for whichever it was.
+    callback typing(int, bool);
     // A row, and the place in its text where the new slide starts.
     callback insert-break(int, int);
     // Joins a row's slide onto the one before it.

@@ -6,7 +6,7 @@
 
 `.opp`, `.opb`, `.oplib`, `.opd` and `.opm` have their own icons and open in OpenPresenter when double-clicked.
 
-**Icons** are drawn from one template by `packaging/file-icons/make-file-icons.py` on a Mac and committed, so other systems' builds need no drawing tools: a page filled with the logo's blue-to-violet gradient, the logo's screen in white, and the type's name in white.
+**Icons** are committed for every system in `packaging/file-icons/`, so builds need no drawing tools, and drawn alike from one design: a page filled with the logo's blue-to-violet gradient, the logo's screen in white, and the type's name in white. Each `.svg` is the design to edit; the rest are exported from it by hand. Windows gets 16, 24, 32, 48 and 256 pixels, Linux 48 and 256, and each desktop scales between them.
 
 | System | How files reach the app |
 |---|---|

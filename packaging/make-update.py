@@ -71,7 +71,7 @@ def main():
     key = Path(os.environ.get(
         "OPENPRESENTER_UPDATE_KEY", Path.home() / ".minisign" / "openpresenter-update.key"))
     if not key.is_file():
-        sys.exit(f"no update key at {key} (see packaging/README.md)")
+        sys.exit(f"no update key at {key}")
 
     downloads = {}
     for name in files:

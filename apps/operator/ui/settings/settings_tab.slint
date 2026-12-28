@@ -57,8 +57,8 @@ component SettingsSidebar inherits Panel {
                 active: Navigation.settings-page == 0;
                 clicked => { Navigation.jump-to-connections(0); }
             }
-            // Networking and remotes (ADR-0023).
-            for section[index] in ["Displays", "Networking", "Remote Controller"]: SidebarLink {
+            // Networking and remotes (ADR-0023), and mirrors (ADR-0024).
+            for section[index] in ["Displays", "Networking", "Mirroring", "Remote Controller"]: SidebarLink {
                 text: section;
                 clicked => { Navigation.jump-to-connections(index); }
             }

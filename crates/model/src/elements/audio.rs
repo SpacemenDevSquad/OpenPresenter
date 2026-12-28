@@ -3,6 +3,7 @@
 use crate::elements::video::{VideoBox, VideoSkip, play_parts};
 use crate::frame::{Frame, SlideSize};
 use crate::stored_media::MediaId;
+use crate::tag::Tag;
 use serde::{Deserialize, Serialize};
 
 /// A sound on a slide (ADR-0012). It plays (through Settings → Audio →
@@ -31,6 +32,9 @@ pub struct AudioBox {
     /// Hidden with the element list's eye (ADR-0005): drawn nowhere and
     /// never played; the editor can't select or move it.
     pub hidden: bool,
+    /// Its name while open, never saved (ADR-0024).
+    #[serde(skip)]
+    pub tag: Tag,
 }
 
 impl AudioBox {
@@ -52,6 +56,7 @@ impl AudioBox {
     pub fn new_on(size: SlideSize, media: MediaId) -> Self {
         let side = Self::ICON_SIZE;
         Self {
+            tag: Tag::new(),
             frame: Frame {
                 x: (size.width.saturating_sub(side) / 2) as i32,
                 y: (size.height.saturating_sub(side) / 2) as i32,

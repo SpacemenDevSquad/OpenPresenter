@@ -22,6 +22,13 @@ ignore = [
     # once Slint no longer needs chrono, and move timers to a maintained
     # crate then.
     { id = "RUSTSEC-2026-0543", reason = "Slint depends on chrono; no maintained replacement in its tree yet" },
+    # zbus before 6.0 stops reading a D-Bus connection at a header field it
+    # doesn't know. Only zbus 6 fixes it, and Slint's accessibility
+    # (accesskit), the file dialogs (ashpd) and keepawake all need zbus 5.
+    # On Linux we are only a client of the session bus, so at worst the
+    # screen reader, a file dialog or keeping awake stops working. Take
+    # this out once they move to zbus 6.
+    { id = "RUSTSEC-2026-0724", reason = "only zbus 6 fixes it; Slint, ashpd and keepawake need zbus 5" },
 ]
 
 [licenses]
