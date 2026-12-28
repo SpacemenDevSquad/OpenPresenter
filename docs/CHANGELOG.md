@@ -8,7 +8,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 ### Added
 
-- **Mirroring (in progress):** another OpenPresenter on the network can mirror this one (Connection → Mirror OpenPresenter Instance…), pairing with a code and a password like a remote, and edit its playlist live: every edit shows on both within a moment, slide clicks on the mirror go live on the master, and undo takes back only your own edits. Turn it on in Settings → Connections → Mirroring, where you also set your name and color. Everyone sees who is on which slide, a selected element is locked to the others, a mirror uses the master's quick menu, videos a mirror adds reach the master, and a mirror's Live Inputs use the master's cameras, sound inputs and displays, with their preview sent from the master. The master can take live control away from mirrors.
+- **Mirroring:** another OpenPresenter on the network can mirror this one (Connection → Mirror OpenPresenter Instance…), pairing with a code and a password like a remote, and edit its playlist live: every edit shows on both within a moment, slide clicks on the mirror go live on the master, and undo takes back only your own edits. Turn it on in Settings → Connections → Mirroring, where you also set your name and color. Everyone sees who is on which slide, a selected element is locked to the others, a mirror uses the master's quick menu, videos a mirror adds reach the master, and a mirror's Live Inputs use the master's cameras, sound inputs and displays, with their preview sent from the master. The master can take live control away from mirrors.
 
 ## [0.15.0-alpha] — 2026-12-26 — Remote control, Bible verses and transitions (pre-release)
 
