@@ -33,9 +33,9 @@ export component ElementsTab inherits ScrollView {
 
         // ----- the prop's or theme's name and shape (Overlays tab) -----
         if root.overlays-mode && Editor.current-design >= 0: DesignSection {}
-        // ----- this slide's section label -----
-        // ----- its own transition -----
-        if Editor.current-slide < 0: Rectangle { height: 16px; }
+        // Room below the Slides | Elements switch (the design's section
+        // has its own).
+        if !(root.overlays-mode && Editor.current-design >= 0): Rectangle { height: 16px; }
 
         if Editor.current-slide >= 0: ElementList {
             focus-keys => { root.focus-keys(); }
