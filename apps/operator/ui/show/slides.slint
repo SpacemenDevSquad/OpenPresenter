@@ -237,9 +237,32 @@ export component SlideCard inherits Rectangle {
         border-width: 3px;
         border-color: Theme.outline;
     }
+    // Has actions: the macros symbol in the corner; the disabled eye and
+    // faces move over for it.
+    property <length> actions-width: root.slide.has-actions ? 26px : 0px;
+    if root.slide.has-actions: Rectangle {
+        accessible-role: image;
+        accessible-label: "Slide actions";
+        x: 5px;
+        y: 5px;
+        width: 22px;
+        height: 16px;
+        border-radius: 3px;
+        background: #000000B0;
+        Path {
+            width: 14px;
+            height: 14px;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            commands: "M 8 6 L 2 12 L 8 18 M 16 6 L 22 12 L 16 18 M 14 4 L 10 20";
+            stroke: white;
+            stroke-width: 1.5px;
+            fill: transparent;
+        }
+    }
     // Disabled: a crossed-out eye in the corner.
     if root.slide.disabled: Rectangle {
-        x: 5px;
+        x: 5px + root.actions-width;
         y: 5px;
         width: 22px;
         height: 16px;
@@ -258,35 +281,13 @@ export component SlideCard inherits Rectangle {
     }
     // Who else has it open (ADR-0024), beside the disabled eye.
     if root.slide.faces.length > 0: PeopleIcons {
-        x: root.slide.disabled ? 31px : 5px;
+        x: 5px + root.actions-width + (root.slide.disabled ? 26px : 0px);
         y: 5px;
         size: 16px;
         people: root.slide.faces;
     }
-    // Has actions: the macros symbol in the corner, LIVE beside it.
-    property <length> actions-width: root.slide.has-actions ? 26px : 0px;
-    if root.slide.has-actions: Rectangle {
-        accessible-role: image;
-        accessible-label: "Slide actions";
-        x: parent.width - self.width - 6px;
-        y: 5px;
-        width: 22px;
-        height: 16px;
-        border-radius: 3px;
-        background: #000000B0;
-        Path {
-            width: 14px;
-            height: 14px;
-            viewbox-width: 24;
-            viewbox-height: 24;
-            commands: "M 8 6 L 2 12 L 8 18 M 16 6 L 22 12 L 16 18 M 14 4 L 10 20";
-            stroke: white;
-            stroke-width: 1.5px;
-            fill: transparent;
-        }
-    }
     if root.live: Rectangle {
-        x: parent.width - self.width - 6px - root.actions-width;
+        x: parent.width - self.width - 6px;
         y: 5px;
         width: live-text.preferred-width + 10px;
         height: live-text.preferred-height + 2px;

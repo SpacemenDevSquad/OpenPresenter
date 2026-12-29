@@ -288,28 +288,19 @@ fn slides_with_actions_show_the_macros_symbol_in_the_corner() {
     };
     let show = ui.global::<ui::Show>();
     show.set_items(Rc::new(VecModel::from(vec![item])).into());
-    show.set_live_slide(0);
     ui.show().expect("shows");
     wait(50);
     let cards: Vec<_> = ElementHandle::find_by_element_type_name(&ui, "SlideCard").collect();
     let symbols: Vec<_> = ElementHandle::find_by_accessible_label(&ui, "Slide actions").collect();
     assert_eq!(symbols.len(), 2, "only slides with actions");
-    let right_edge = |element: &ElementHandle| element.absolute_position().x + element.size().width;
     for (card, symbol) in [(&cards[0], &symbols[0]), (&cards[2], &symbols[1])] {
         assert!(
-            right_edge(card) - right_edge(symbol) < 10.0,
-            "in the right corner"
+            symbol.absolute_position().x - card.absolute_position().x < 10.0,
+            "in the left corner"
         );
         assert!(
             symbol.absolute_position().y - card.absolute_position().y < 10.0,
             "at the top"
         );
     }
-    let live = ElementHandle::find_by_element_type_name(&ui, "Text")
-        .find(|text| text.accessible_label().as_deref() == Some("LIVE"))
-        .expect("the LIVE badge");
-    assert!(
-        right_edge(&live) <= symbols[0].absolute_position().x,
-        "LIVE beside it"
-    );
 }
