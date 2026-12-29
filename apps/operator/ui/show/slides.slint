@@ -22,6 +22,9 @@ export struct SlideData {
     label: string,
     // Disabled (ADR-0005): dimmed, with a crossed-out eye; never goes live.
     disabled: bool,
+    // Runs actions when it goes live (ADR-0005): the macros symbol in the
+    // top right corner.
+    has-actions: bool,
     // Open in someone else's editor while mirroring (ADR-0024): a border in
     // the color of whoever there changed the playlist last, and their
     // faces.
@@ -260,8 +263,30 @@ export component SlideCard inherits Rectangle {
         size: 16px;
         people: root.slide.faces;
     }
-    if root.live: Rectangle {
+    // Has actions: the macros symbol in the corner, LIVE beside it.
+    property <length> actions-width: root.slide.has-actions ? 26px : 0px;
+    if root.slide.has-actions: Rectangle {
+        accessible-role: image;
+        accessible-label: "Slide actions";
         x: parent.width - self.width - 6px;
+        y: 5px;
+        width: 22px;
+        height: 16px;
+        border-radius: 3px;
+        background: #000000B0;
+        Path {
+            width: 14px;
+            height: 14px;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            commands: "M 8 6 L 2 12 L 8 18 M 16 6 L 22 12 L 16 18 M 14 4 L 10 20";
+            stroke: white;
+            stroke-width: 1.5px;
+            fill: transparent;
+        }
+    }
+    if root.live: Rectangle {
+        x: parent.width - self.width - 6px - root.actions-width;
         y: 5px;
         width: live-text.preferred-width + 10px;
         height: live-text.preferred-height + 2px;

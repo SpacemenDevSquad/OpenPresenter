@@ -8,7 +8,7 @@ Versions before 1.0 are pre-releases, tried by hand on macOS (Apple Silicon) onl
 
 ### Added
 
-- **Slide actions:** a slide can run macros, show or hide props, and start, stop or reset timers when it goes live. Add them in Edit → Slides → Slide Actions. They run only when a different slide goes live, and do nothing in another computer's library. Libraries from earlier versions start empty.
+- **Slide actions:** a slide can run macros, show or hide props, and start, stop or reset timers when it goes live. Add them in Edit → Slides → Slide Actions; such slides show the macros symbol in their corner. They run only when a different slide goes live, and do nothing in another computer's library. Libraries from earlier versions start empty.
 - **Settings search:** a search bar at the top of Settings finds a setting by name, or a command's key, and goes to it, highlighted for a moment.
 - **Mirroring:** another OpenPresenter on the network can mirror this one (Connection → Mirror OpenPresenter Instance…), pairing with a code and a password like a remote, and edit its playlist live: every edit shows on both within a moment, slide clicks on the mirror go live on the master, and undo takes back only your own edits. Turn it on in Settings → Connections → Mirroring, where you also set your name and color. Everyone sees who is on which slide, a selected element is locked to the others, a mirror uses the master's quick menu, videos a mirror adds reach the master, and a mirror's Live Inputs use the master's cameras, sound inputs and displays, with their preview sent from the master. The master can take live control away from mirrors.
 

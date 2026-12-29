@@ -177,7 +177,7 @@ The network server and the remote's side of OpenPresenter are built; the remote'
 |---|---|
 | ⬜ | Trigger lighting cues from slides (sACN / Art-Net) |
 | ⬜ | Send MIDI / OSC messages when a slide goes live |
-| ✅ | Slide actions: a slide runs macros, shows or hides props, and starts, stops or resets timers when it goes live (Edit → Slides → Slide Actions; ADR-0005). They run only when a different slide goes live, and find each by a random key, so in another library they do nothing |
+| ✅ | Slide actions: a slide runs macros, shows or hides props, and starts, stops or resets timers when it goes live (Edit → Slides → Slide Actions; ADR-0005), marked with the macros symbol in the slide lists. They run only when a different slide goes live, and find each by a random key, so in another library they do nothing |
 
 ## 9. Scripture
 

@@ -5,7 +5,7 @@ use crate::controller::Controller;
 use crate::ui::{SlideActions, TriggerRow};
 use database::{Keyed, KeyedEntry};
 use model::{SlideAction, TimerAction};
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 /// The kinds in the Add Trigger menu's order.
 const KINDS: [Keyed; 3] = [Keyed::Macro, Keyed::Prop, Keyed::Timer];
@@ -87,8 +87,17 @@ impl Controller {
         };
         let before = slide.actions.clone();
         change(&mut slide.actions);
+        let has_actions = !slide.actions.is_empty();
         if slide.actions != before {
             self.save_edits();
+            // The slide lists mark slides that have actions.
+            if let Some(index) = self.editor.slide
+                && let Some((model, row)) = self.locate(index)
+                && let Some(mut data) = model.row_data(row)
+            {
+                data.has_actions = has_actions;
+                model.set_row_data(row, data);
+            }
         }
         self.show_editor_slide_actions();
     }
