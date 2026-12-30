@@ -63,7 +63,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Media bin: + Add Element → Image, Video or Audio browses what is stored, pictures and videos as tiles with their names, with a search box |
 | ✅ | Audio-only playback (walk-in music): a sound on a slide plays while it is live (ADR-0012) |
 | ✅ | Live camera / capture card input, sound input and display capture: a Live Input element on slides, props and screens (ADR-0013) |
-| ⬜ | Multiple audio outputs and multiple audio input channels: send OpenPresenter's sound to several outputs at once, and choose channels of a many-channel sound input |
+| ⬜ | Multiple audio outputs and audio monitors: send OpenPresenter's sound to several devices (or NDI® displays) at once, each with its own channels, volume and delay |
 | ✅ | Cropping pictures, videos and live pictures, by number or by dragging (ADR-0006) |
 
 ## 3. Deck library
