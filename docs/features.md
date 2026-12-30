@@ -38,7 +38,8 @@ The core of the app: content on screens, smoothly.
 | ✅ | Macros: user-programmed actions in the Show sidebar, including clear and black. The Macros tab (⌘4) is built: a zoomable dotted grid where sample blocks snap together as in Scratch (ADR-0014); macros can be added, renamed, duplicated and deleted, and keep their blocks in the library; blocks can be selected with a box, moved together, copied and deleted; each macro has a symbol, and pinned macros show in the Show tab's Macros area as a grid or list; clicking a pinned macro, or Run (▶) on the Macros tab, runs it (its "When this macro runs" blocks shine green as it starts; the macro list resizes, and arrows hide it and the palette), with blocks to move slides, black out or clear one or every display, wait, and repeat, put props on screen and take them off, and start or end macros, move by decks, change a display's screen, and change or hide elements by class (on slides, props and screens); display, prop and screen variables, "is" / "is not" conditions, and if / if … else blocks; undo and redo; hotkeys that run macros, even from other apps (ADR-0015); every command's key can be changed on Settings → Hotkeys. Audio blocks set Audio Output's, Audio Monitoring's or the live slide's volume. Timer blocks start, stop, reset and add time to the Show tab's timers, start stacks when one ends, and show one through classes. Each macro has its own variables (text, number, display, prop, screen or timer): "set" blocks name and set them, round copies go into any place of their kind or "is", and "When (variable) changes" stacks run when one changes |
 | ✅ | Export macros as `.opm` files and import them on another computer (File → Import Macro…, dropping or double-clicking); prop, screen, timer and macro choices are cleared on import (ADR-0014) |
 | ✅ | Each display fades at its own refresh rate (ADR-0002) |
-| ⬜ | NDI output |
+| ⬜ | NDI® output |
+| ⬜ | Sound on NDI® displays: the same sound as the computer's output |
 | ⬜ | Syphon (macOS) / Spout (Windows) output |
 | ⬜ | An OBS plugin that shows OpenPresenter's output in OBS, as if it were a display |
 | ✅ | Split one display into several outputs, up to 4 × 4, for a video splitter |
@@ -62,6 +63,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Media bin: + Add Element → Image, Video or Audio browses what is stored, pictures and videos as tiles with their names, with a search box |
 | ✅ | Audio-only playback (walk-in music): a sound on a slide plays while it is live (ADR-0012) |
 | ✅ | Live camera / capture card input, sound input and display capture: a Live Input element on slides, props and screens (ADR-0013) |
+| ⬜ | Multiple audio outputs and multiple audio input channels: send OpenPresenter's sound to several outputs at once, and choose channels of a many-channel sound input |
 | ✅ | Cropping pictures, videos and live pictures, by number or by dragging (ADR-0006) |
 
 ## 3. Deck library
