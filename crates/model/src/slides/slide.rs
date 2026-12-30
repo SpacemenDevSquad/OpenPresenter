@@ -2,6 +2,7 @@
 
 use crate::elements::element::Element;
 use crate::frame::SlideSize;
+use crate::slides::actions::SlideAction;
 use crate::slides::labels::SlideLabel;
 use crate::tag::Tag;
 use crate::text::text_box::TextBox;
@@ -25,6 +26,8 @@ pub struct Slide {
     /// The slide's own transition into it, instead of its deck's
     /// (ADR-0005). `None` uses the deck's.
     pub transition: Option<Transition>,
+    /// What it does when it goes live, in order (ADR-0005).
+    pub actions: Vec<SlideAction>,
     /// Its name while open, never saved (ADR-0024).
     #[serde(skip)]
     pub tag: Tag,
@@ -45,6 +48,7 @@ impl Slide {
             label: None,
             disabled: false,
             transition: None,
+            actions: Vec::new(),
         }
     }
 
@@ -72,8 +76,8 @@ impl Slide {
     /// Splits the slide in two at byte `at` of its text box `element`
     /// (Reflow's Insert Slide Break, ADR-0006). This slide keeps the text
     /// before it; the returned slide looks the same (background, other
-    /// elements, styles) with the text after it, no section label and not
-    /// disabled. The slide's other text boxes keep their text on both. A
+    /// elements, styles) with the text after it, no section label or
+    /// actions, and not disabled. The slide's other text boxes keep their text on both. A
     /// line break at the split goes (splitting between lines). `None` if
     /// `element` isn't a text box.
     pub fn split_at(&mut self, element: usize, at: usize) -> Option<Slide> {
@@ -93,6 +97,8 @@ impl Slide {
         next.elements[element] = Element::Text(after);
         next.label = None;
         next.disabled = false;
+        // Its actions stay with the slide that goes live first.
+        next.actions.clear();
         Some(next)
     }
 
@@ -160,6 +166,7 @@ impl Slide {
             label: self.label.clone(),
             disabled: self.disabled,
             transition: self.transition,
+            actions: Vec::new(),
         }
     }
 }

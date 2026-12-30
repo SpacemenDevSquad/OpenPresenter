@@ -10,6 +10,7 @@ import { MirroringOptions } from "mirroring.slint";
 import { NetworkOptions } from "network.slint";
 import { RemoteOptions } from "remote.slint";
 import { WebRemoteOptions } from "web_remote.slint";
+import { SearchScroll, SettingsSearch } from "search.slint";
 
 export component ConnectionsPage inherits ScrollView {
     property <int> jump: Navigation.settings-jump;
@@ -19,6 +20,10 @@ export component ConnectionsPage inherits ScrollView {
     }
     init => {
         self.content-y = -Math.min(self.target, Math.max(0px, self.content-height - self.visible-height));
+    }
+    property <int> revealed: SettingsSearch.revealed;
+    changed revealed => {
+        self.content-y = SearchScroll.content-y(self.content-y, self.absolute-position.y, self.visible-height, self.content-height);
     }
     VerticalLayout {
         alignment: start;

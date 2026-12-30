@@ -112,7 +112,7 @@ impl Controller {
     pub(crate) fn editor_deck_mut(
         &mut self,
     ) -> Option<(&mut Vec<Slide>, &mut SlideSize, &mut model::Transition)> {
-        // A prop or theme has no deck (its toolbar has no Deck tab).
+        // A prop or theme has no deck (its toolbar has no Slides tab).
         if self.editor.overlays_mode {
             return None;
         }

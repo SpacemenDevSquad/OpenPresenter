@@ -2,6 +2,7 @@ import { ThemeButton } from "../controls/buttons.slint";
 import { DropDown } from "../controls/drop_down.slint";
 import { NumberField } from "../controls/fields.slint";
 import { Theme } from "../theme/theme.slint";
+import { Findable } from "search.slint";
 
 // Settings → Library → Backups (ADR-0004).
 export global BackupSettings {
@@ -41,36 +42,42 @@ export component BackupOptions inherits VerticalLayout {
         font-weight: 600;
         color: Theme.text;
     }
-    HorizontalLayout {
-        spacing: 8px;
-        alignment: start;
-        Text {
-            width: 120px;
-            text: "Back up";
-            color: Theme.text;
-            vertical-alignment: center;
-        }
-        DropDown {
-            width: 180px;
-            model: BackupSettings.schedules;
-            current-index <=> BackupSettings.schedule;
-            selected => { BackupSettings.set-schedule(self.current-index); }
+    Findable {
+        key: "backups.every";
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            Text {
+                width: 120px;
+                text: "Back up";
+                color: Theme.text;
+                vertical-alignment: center;
+            }
+            DropDown {
+                width: 180px;
+                model: BackupSettings.schedules;
+                current-index <=> BackupSettings.schedule;
+                selected => { BackupSettings.set-schedule(self.current-index); }
+            }
         }
     }
-    HorizontalLayout {
-        spacing: 8px;
-        alignment: start;
-        Text {
-            width: 120px;
-            text: "Keep the last";
-            color: Theme.text;
-            vertical-alignment: center;
-        }
-        NumberField {
-            width: 180px;
-            text <=> BackupSettings.keep;
-            apply(text) => { BackupSettings.set-keep(text); }
-            step(step) => { BackupSettings.step-keep(step); }
+    Findable {
+        key: "backups.keep";
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            Text {
+                width: 120px;
+                text: "Keep the last";
+                color: Theme.text;
+                vertical-alignment: center;
+            }
+            NumberField {
+                width: 180px;
+                text <=> BackupSettings.keep;
+                apply(text) => { BackupSettings.set-keep(text); }
+                step(step) => { BackupSettings.step-keep(step); }
+            }
         }
     }
     Text {
@@ -85,23 +92,32 @@ export component BackupOptions inherits VerticalLayout {
     }
     FlexboxLayout {
         spacing: 10px;
-        BackupButton {
-            text: "Back Up Now";
-            enabled: !BackupSettings.running;
-            clicked => { BackupSettings.back-up-now(); }
+        Findable {
+            key: "backups.now";
+            BackupButton {
+                text: "Back Up Now";
+                enabled: !BackupSettings.running;
+                clicked => { BackupSettings.back-up-now(); }
+            }
         }
-        BackupButton {
-            text: "Choose Backup Folder…";
-            clicked => { BackupSettings.choose-folder(); }
+        Findable {
+            key: "backups.folder";
+            BackupButton {
+                text: "Choose Backup Folder…";
+                clicked => { BackupSettings.choose-folder(); }
+            }
         }
         BackupButton {
             text: "Use Default Folder";
             enabled: !BackupSettings.in-default-folder;
             clicked => { BackupSettings.reset-folder(); }
         }
-        BackupButton {
-            text: "Restore Backup…";
-            clicked => { BackupSettings.restore(); }
+        Findable {
+            key: "backups.restore";
+            BackupButton {
+                text: "Restore Backup…";
+                clicked => { BackupSettings.restore(); }
+            }
         }
     }
 }

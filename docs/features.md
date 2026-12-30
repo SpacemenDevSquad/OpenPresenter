@@ -77,7 +77,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Add decks from a presentation to the library (⋯ → Add to Library on each item) |
 | ✅ | Same title asks: Overwrite / Keep both / Skip |
 | ✅ | Clear the library; export and import whole libraries (`.oplib`) |
-| ✅ | Song details: title, author, copyright, CCLI number (Deck tab) |
+| ✅ | Song details: title, author, copyright, CCLI number (Edit → Slides) |
 | ✅ | Choose the folder the library is stored in (Settings → Library): it moves there and OpenPresenter reopens; Reset to Default moves it back. A missing folder is asked about at startup |
 | ✅ | Automatic library backups (Settings → Library), off until turned on: at launch, every 30 minutes, every hour, every day or when quitting; in the settings folder or a chosen one; the last 10 or another number are kept; Back Up Now; Restore Backup… |
 | ✅ | Show CCLI license info on the first or last slide, or any other: a text box set to Song info (ADR-0010) |
@@ -126,6 +126,7 @@ The core of the app: content on screens, smoothly.
 | ✅ | Operator window: slide grid with live previews; click a slide to show it |
 | ✅ | Preview vs. live indicator on the current slide |
 | ✅ | Keyboard shortcuts for everything that matters live; each can be changed on Settings → Hotkeys → Commands (ADR-0015) |
+| ⬜ | A switch to turn global hotkeys (the ones that work from other apps) on and off |
 | ✅ | Playlists / service order: decks and dividers in order (media items come with video) |
 | ✅ | Save and reopen playlists (self-contained, compressed `.opp` presentation files; done early, in P3) |
 | ✅ | Autosaving: the open playlist is saved to its file every few seconds (Settings → Saving; on, every 15 s, by default), unless it has never been saved or its drive isn't connected (ADR-0004) |
@@ -161,14 +162,12 @@ The network server and the remote's side of OpenPresenter are built; the remote'
 |---|---|
 | ✅ | Network remote: next and previous, and the quick menu's pinned macros, props and timers, from another device on the local network. Settings → Connections → Networking listens on a port (8543 unless changed); Remote Controller lets devices pair as a Controller over an encrypted connection (a code to compare on both screens, and a password if required) and lists them, named by themselves, to remove. The Web Remote pairs, signs in again and names itself, then shows Previous and Next (grayed out when there is nowhere to go) and Macros, Props and Timers tabs, kept up to date, in OpenPresenter's UI theme |
 | ✅ | The live slide on the Web Remote, drawn on the device by OpenPresenter's own renderer (WebAssembly) from the playlist sent ahead and kept there (500 MB a playlist, 900 MB in all), so the service sends only which slide is live. A Slides view shows every slide small, with its dividers, to tap one to go to it. Previous and Next say where they are going until OpenPresenter confirms, through a dropped connection too |
-| ⬜ | The Web Remote as a wireless display, with the same renderer |
+| ⬜ | Wireless displays: any device on the local network as an output screen or a stage display (current and next slide, clock), in a web browser (the Web Remote, with the same renderer) or a native app |
 | ✅ | Web Remote: Settings → Connections → Networking downloads it from GitHub (progress in the downloads bar), checks for updates (also at launch if asked, pre-releases if asked), shows its version and size, deletes it, and hosts it only when Host Web Remote is on, with a QR code of its address beside the section for phones to scan. The address after "Listening at" can be selected and copied. Networking works without it |
-| ⬜ | Stage display (current/next slide, clock) in any browser |
 | ⬜ | Bitfocus Companion / Stream Deck support |
 | ⬜ | MIDI / OSC control input |
 | ✅ | Mirroring (ADR-0024): another OpenPresenter edits the master's playlist live over the local network (no cloud): Settings → Connections → Mirroring (switch, new mirrors, password, paired mirrors, your name and color); Connection → Mirror OpenPresenter Instance… pairs with a code over the encrypted channel; every edit reaches the others within a moment, element by element, pictures, sounds and fonts included; clicks and Next, Previous, Clear and Black on a mirror go live on the master; undo takes back only your own edits; Save saves on the master; the mirror's own playlist comes back after; a mirror has no Library, Overlays or Macros tab, and New, Open and Save As are off; its quick menu is the master's (pinned macros, props, timers; no making timers); the others' faces in the top bar and on the slides they have open, in the color of whoever there edited last; a selected element, or a Reflow box being typed in, is locked to everyone else; toasts on the master when a mirror connects or leaves; a mirror's top bar shows the master's address; no mirroring in circles; videos (records and posters for everyone, the file pulled to the master when a mirror adds one); a switch takes live control away from mirrors; a mirror's Live Inputs choose from the master's devices, with the master's preview at 5 pictures a second |
 | ⬜ | Finding mirroring masters on the network without typing the address (mDNS) |
-| ⬜ | Wireless displays: any device as an output screen, in a web browser or a native app, over the local network |
 | ⬜ | Screen sharing from a computer: another Mac, Windows or Linux computer shares its screen with OpenPresenter, to show it on the displays |
 | ⬜ | Screen sharing from a phone or tablet: the same, from iPhone, iPad and Android |
 
@@ -178,7 +177,7 @@ The network server and the remote's side of OpenPresenter are built; the remote'
 |---|---|
 | ⬜ | Trigger lighting cues from slides (sACN / Art-Net) |
 | ⬜ | Send MIDI / OSC messages when a slide goes live |
-| ⬜ | Slide actions: a slide runs macros the user made when it goes live |
+| ✅ | Slide actions: a slide runs macros, shows or hides props, and starts, stops or resets timers when it goes live (Edit → Slides → Slide Actions; ADR-0005), marked with the macros symbol in the slide lists. They run only when a different slide goes live, and find each by a random key, so in another library they do nothing |
 
 ## 9. Scripture
 
@@ -218,7 +217,7 @@ The network server and the remote's side of OpenPresenter are built; the remote'
 | ✅ | Timers beside them, always a list: + adds one (a name, "For a length" or "Until a time of day", and Keep counting past zero); Start / Stop and Reset on each; right-click to edit or delete. Kept in the library, reset at each start |
 | ✅ | Macros use the quick menu's timers, and show them through classes (ADR-0014) |
 | ✅ | Settings → Timers: the timers in a box that scrolls, to make, change and delete them |
-| ⬜ | A search bar on the Settings page that finds a setting by name and jumps to it |
+| ✅ | A search bar on the Settings page that finds a setting by name and jumps to it |
 | ✅ | Show the quick menu's timers on screens, or any slide or prop, without a macro: a text box's Config → Content → Timer (ADR-0010) |
 | ✅ | Redesign openpresenter.org to describe the features and help sell the app |
 

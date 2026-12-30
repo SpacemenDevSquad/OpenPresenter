@@ -5,6 +5,7 @@ import { TimerButton } from "../show/timers.slint";
 import { Displays } from "../displays/displays.slint";
 import { Theme } from "../theme/theme.slint";
 import { ConnectionState, Status } from "../window/status.slint";
+import { Findable } from "search.slint";
 
 export component DisplaysPage inherits VerticalLayout {
     padding: 22px;
@@ -20,13 +21,16 @@ export component DisplaysPage inherits VerticalLayout {
             vertical-alignment: center;
         }
         Rectangle { horizontal-stretch: 1; }
-        ThemeButton {
-            text: "Add display…";
-            primary: true;
-            enabled: Status.connection == ConnectionState.connected;
-            clicked => {
-                Displays.add-dialog-choice = "";
-                Displays.add-dialog-open = true;
+        Findable {
+            key: "displays.add";
+            ThemeButton {
+                text: "Add display…";
+                primary: true;
+                enabled: Status.connection == ConnectionState.connected;
+                clicked => {
+                    Displays.add-dialog-choice = "";
+                    Displays.add-dialog-open = true;
+                }
             }
         }
     }

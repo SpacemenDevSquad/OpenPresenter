@@ -2,6 +2,7 @@ import { ThemeButton } from "../controls/buttons.slint";
 import { CheckBox } from "../controls/check_box.slint";
 import { Theme } from "../theme/theme.slint";
 import { AppActions } from "../window/actions.slint";
+import { Findable } from "search.slint";
 
 // Settings → Maintenance → Updates (ADR-0018).
 export global UpdateSettings {
@@ -32,30 +33,39 @@ export component UpdateOptions inherits VerticalLayout {
         font-weight: 600;
         color: Theme.text;
     }
-    CheckBox {
-        text: "Check for updates";
-        checked <=> UpdateSettings.automatic;
-        toggled => { UpdateSettings.set-automatic(self.checked); }
+    Findable {
+        key: "updates.check";
+        CheckBox {
+            text: "Check for updates";
+            checked <=> UpdateSettings.automatic;
+            toggled => { UpdateSettings.set-automatic(self.checked); }
+        }
     }
     Text {
         text: "Once a day, OpenPresenter asks openpresenter.org for the newest version. Nothing about you or this computer is sent.";
         color: Theme.muted-text;
         wrap: word-wrap;
     }
-    CheckBox {
-        text: "Automatically install updates";
-        checked <=> UpdateSettings.auto-install;
-        toggled => { UpdateSettings.set-auto-install(self.checked); }
+    Findable {
+        key: "updates.install";
+        CheckBox {
+            text: "Automatically install updates";
+            checked <=> UpdateSettings.auto-install;
+            toggled => { UpdateSettings.set-auto-install(self.checked); }
+        }
     }
     Text {
         text: "Updates download in the background and install when you quit OpenPresenter, never during a service.";
         color: Theme.muted-text;
         wrap: word-wrap;
     }
-    CheckBox {
-        text: "Include pre-releases";
-        checked <=> UpdateSettings.pre-releases;
-        toggled => { UpdateSettings.set-pre-releases(self.checked); }
+    Findable {
+        key: "updates.pre-releases";
+        CheckBox {
+            text: "Include pre-releases";
+            checked <=> UpdateSettings.pre-releases;
+            toggled => { UpdateSettings.set-pre-releases(self.checked); }
+        }
     }
     Text {
         text: UpdateSettings.status;
@@ -65,10 +75,13 @@ export component UpdateOptions inherits VerticalLayout {
     HorizontalLayout {
         spacing: 10px;
         alignment: start;
-        ThemeButton {
-            text: "Check Now";
-            enabled: !UpdateSettings.checking;
-            clicked => { UpdateSettings.check-now(); }
+        Findable {
+            key: "updates.now";
+            ThemeButton {
+                text: "Check Now";
+                enabled: !UpdateSettings.checking;
+                clicked => { UpdateSettings.check-now(); }
+            }
         }
         if UpdateSettings.notes != "": ThemeButton {
             text: "Release Notes";

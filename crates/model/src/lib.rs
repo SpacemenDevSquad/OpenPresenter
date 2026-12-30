@@ -73,6 +73,7 @@ pub use macros::blocks::{
 pub use macros::macro_definition::{Macro, MacroSymbol};
 pub use macros::variables::{Input, Side, VariableKind, VariableValue};
 pub use presentation::{Item, ItemKind, Presentation};
+pub use slides::actions::{SlideAction, TimerAction};
 pub use slides::labels::{SlideLabel, assign_preset_colors, section_starts};
 pub use slides::slide::{Slide, slides_from_text};
 pub use stored_media::{

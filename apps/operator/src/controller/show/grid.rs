@@ -127,6 +127,7 @@ impl Controller {
                             .unwrap_or_default()
                             .into(),
                         disabled: slide.disabled,
+                        has_actions: !slide.actions.is_empty(),
                         editing: false,
                         editing_color: slint::Color::default(),
                         faces: ModelRc::default(),

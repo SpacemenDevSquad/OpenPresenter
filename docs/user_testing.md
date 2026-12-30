@@ -185,12 +185,16 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Aspect ratio and transition per deck; black bars on other screen shapes | | | |
 | Create New Ratio → Output: pointing at a display or output in the list rings it in red (just its part, for a split display's output) over the slide it shows; the chosen one stays ringed; Ratio, Cancel or Create take the ring away | | | |
 | Settings → Deck → Custom aspect ratios, below the transition defaults: Create New Ratio opens a dialog; Ratio 16 : 8 makes 2:1, Resolution 1920 × 1200 makes 1.6:1, Output takes a display's shape; 5 : 1 or empty fields say so in the dialog, and a shape already there names it; they list with lines between, in a box like the timers', and show in Edit → Deck's, the Overlays' and Settings' Aspect ratio menus; a deck on one fills a display of that shape; deleting one leaves its decks' size alone (the menu shows blank) | | | |
-| Edit → Deck: Time shows for all but None, Direction only for Card, Wipe, Block and Push | | | |
+| Edit → Slides: Time shows for all but None, Direction only for Card, Wipe, Block and Push | | | |
 | Confetti: the old slide breaks into pieces that tumble and fall away, the new one behind; smooth at 60 fps | | | |
-| Edit → Deck → Deck Options: typing a Name renames the deck (in the playlist, or the library deck); empty keeps the old name | | | |
+| Edit → Slides → Deck Options: typing a Name renames the deck (in the playlist, or the library deck); empty keeps the old name | | | |
 | Settings → Deck: a new deck starts with the chosen transition, time and direction; Time's arrows step by 0.1 s | | | |
-| Edit → Slide → Transition: ticking Override shows the slide's own settings; it plays into that slide, forward and back; clearing it goes back to the deck's | | | |
+| Edit → Slides → Transition: ticking Override shows the slide's own settings; it plays into that slide, forward and back; clearing it goes back to the deck's | | | |
 | Song details (author, copyright, CCLI) | | | |
+| Edit → Slides → Slide Actions: + Add Trigger lists the library's macros, props and timers; each added one shows in the box with Show/Hide or Start/Stop/Reset; the trash removes it; undo brings it back | | | |
+| A slide with actions shows the macros symbol in its top left corner, in Show and in Edit's slide list, with the disabled eye beside it; removing the last action takes it away | | | |
+| A slide with a macro, a prop (Show) and a timer (Start): taking it live runs all three; clicking it again does nothing; going to another slide and back runs them again; a duplicated slide runs them too | | | |
+| A playlist from another computer with slide actions: its triggers show "(missing)" and going live does nothing; renaming a macro here shows the new name | | | |
 | ⌘/Ctrl+Delete deletes; Backspace alone doesn't | | | |
 
 ## Pictures, video and sound
@@ -260,6 +264,7 @@ Hand checks on each system, from the installed app (not a developer build). Tick
 | Test | macOS | Windows | Linux |
 |---|---|---|---|
 | Settings → Deck defaults used by new decks | | | |
+| Typing in Settings' search bar lists matching settings with where they are; clicking one, or Enter for the first, opens its page scrolled to it and highlights it for a moment; × clears the search | | | |
 | Settings → Maintenance → Developer: size, Open Logs Folder, Purge Logs, Detailed logs | | | |
 | A crash (force-quit) shows the notice at the next start | | | |
 | Settings → Credits links open in the browser | | | |

@@ -46,8 +46,7 @@ fn the_popout_turns_a_color_into_a_gradient() {
     wait(50);
     let field =
         i_slint_backend_testing::ElementHandle::find_by_element_type_name(&ui, "ColorField")
-            // After the slide label's.
-            .nth(1)
+            .next()
             .expect("the background's color");
     let corner = field.absolute_position();
     let click = |x: f32, y: f32| {

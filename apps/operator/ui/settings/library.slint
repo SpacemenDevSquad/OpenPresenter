@@ -4,6 +4,7 @@ import { Library } from "../library/library.slint";
 import { TimerButton } from "../show/timers.slint";
 import { Theme } from "../theme/theme.slint";
 import { BackupOptions } from "backups.slint";
+import { Findable } from "search.slint";
 
 // One of the Library's buttons: all the same width. In a small window they
 // wrap onto more rows rather than squeeze their words.
@@ -30,37 +31,52 @@ export component LibraryOptions inherits VerticalLayout {
     }
     FlexboxLayout {
         spacing: 10px;
-        LibraryButton {
-            text: "Choose Folder…";
-            clicked => { Library.choose-folder(); }
+        Findable {
+            key: "library.folder";
+            LibraryButton {
+                text: "Choose Folder…";
+                clicked => { Library.choose-folder(); }
+            }
         }
         LibraryButton {
             text: "Reset to Default";
             enabled: !Library.in-default-folder;
             clicked => { Library.reset-folder(); }
         }
-        LibraryButton {
-            text: "Import Library…";
-            clicked => { Library.import-all(); }
+        Findable {
+            key: "library.import";
+            LibraryButton {
+                text: "Import Library…";
+                clicked => { Library.import-all(); }
+            }
         }
-        LibraryButton {
-            text: "Export Library…";
-            clicked => { Library.export-all(); }
+        Findable {
+            key: "library.export";
+            LibraryButton {
+                text: "Export Library…";
+                clicked => { Library.export-all(); }
+            }
         }
-        LibraryButton {
-            text: "Clear Library…";
-            danger: true;
-            clicked => { Library.clear(); }
+        Findable {
+            key: "library.clear";
+            LibraryButton {
+                text: "Clear Library…";
+                danger: true;
+                clicked => { Library.clear(); }
+            }
         }
     }
     Rectangle { height: 14px; }
     BackupOptions { }
     Rectangle { height: 14px; }
-    Text {
-        text: "Categories";
-        font-size: 15px;
-        font-weight: 600;
-        color: Theme.text;
+    Findable {
+        key: "library.categories";
+        Text {
+            text: "Categories";
+            font-size: 15px;
+            font-weight: 600;
+            color: Theme.text;
+        }
     }
     Text {
         width: 400px;

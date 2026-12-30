@@ -182,6 +182,9 @@ pub struct Controller {
     /// grid scrolls to it, so the operator doesn't have to follow along by
     /// hand. A click doesn't scroll (the slide is already in view).
     follow_live: bool,
+    /// The live slide's tag, so its actions run only when a different
+    /// slide goes live (ADR-0005).
+    live_slide_tag: Option<u64>,
     /// The divider whose color is being changed, and the color it had.
     divider_edit: Option<(usize, model::Color)>,
     /// Slides selected in the Show grid (numbers across what it shows),
@@ -274,6 +277,7 @@ impl Controller {
             playlist_selected: None,
             import_name: None,
             follow_live: false,
+            live_slide_tag: None,
             divider_edit: None,
             slide_selection: Vec::new(),
             selection_anchor: None,

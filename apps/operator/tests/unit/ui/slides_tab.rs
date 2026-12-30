@@ -1,4 +1,4 @@
-//! Edit → Deck: renaming the deck in DECK OPTIONS.
+//! Edit → Slides: renaming the deck in DECK OPTIONS.
 
 use super::support::{click_at, wait, window};
 use crate::ui::{self, AppWindow, Editor};
@@ -30,9 +30,9 @@ fn typing_a_name_renames_the_deck() {
     editor.on_rename_deck(move |title| note.borrow_mut().push(title.to_string()));
     ui.show().expect("shows");
     wait(50);
-    let field = ElementHandle::find_by_element_type_name(&ui, "DeckTab")
+    let field = ElementHandle::find_by_element_type_name(&ui, "SlidesTab")
         .next()
-        .expect("the Deck tab")
+        .expect("the Slides tab")
         .query_descendants()
         .match_predicate(|element| element.accessible_value().as_deref() == Some("Old"))
         .find_first()

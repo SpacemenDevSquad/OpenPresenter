@@ -1,0 +1,100 @@
+// The toolbar's Slides tab: the deck, and the edited slide's label,
+// transition and actions.
+
+import { ScrollView } from "std-widgets.slint";
+import { SlideSizes } from "../../settings/slide_sizes.slint";
+import { DropDown } from "../../controls/drop_down.slint";
+import { TextField } from "../../controls/text_field.slint";
+import { Editor } from "../state.slint";
+import { Divider, FieldRow, Section } from "sections.slint";
+import { SlideActionsSection } from "slide_actions.slint";
+import { SlideLabelSection } from "slide_label.slint";
+import { TransitionSection } from "transition.slint";
+
+export component SlidesTab inherits ScrollView {
+    content-width: self.visible-width;
+    VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        alignment: start;
+        Section {
+            title: "DECK OPTIONS";
+            FieldRow {
+                label: "Name";
+                TextField {
+                    enabled: Editor.current-slide >= 0;
+                    text <=> Editor.deck-title;
+                    // Applied on Enter or when the field is left.
+                    accepted(text) => { Editor.rename-deck(text); }
+                    changed has-focus => {
+                        if (!self.has-focus) {
+                            Editor.rename-deck(self.text);
+                        }
+                    }
+                }
+            }
+            FieldRow {
+                label: "Aspect ratio";
+                DropDown {
+                    model: SlideSizes.names;
+                    current-index <=> Editor.slide-size-index;
+                    enabled: Editor.current-slide >= 0;
+                    selected => { Editor.set-slide-size(self.current-index); }
+                }
+            }
+        }
+        if Editor.current-slide >= 0: Divider {}
+        if Editor.current-slide >= 0: SlideLabelSection {}
+        Divider {}
+        TransitionSection {}
+        if Editor.current-slide >= 0: Divider {}
+        if Editor.current-slide >= 0: SlideActionsSection {}
+        Divider {}
+        Section {
+            title: "SONG DETAILS";
+            FieldRow {
+                label: "Author";
+                TextField {
+                    enabled: Editor.current-slide >= 0;
+                    placeholder-text: "John Newton";
+                    text <=> Editor.deck-author;
+                    accepted(text) => { Editor.set-deck-info(0, text); }
+                    changed has-focus => {
+                        if (!self.has-focus) {
+                            Editor.set-deck-info(0, self.text);
+                        }
+                    }
+                }
+            }
+            FieldRow {
+                label: "Copyright";
+                TextField {
+                    enabled: Editor.current-slide >= 0;
+                    placeholder-text: "Public Domain";
+                    text <=> Editor.deck-copyright;
+                    accepted(text) => { Editor.set-deck-info(1, text); }
+                    changed has-focus => {
+                        if (!self.has-focus) {
+                            Editor.set-deck-info(1, self.text);
+                        }
+                    }
+                }
+            }
+            FieldRow {
+                label: "CCLI #";
+                TextField {
+                    input-type: number;
+                    enabled: Editor.current-slide >= 0;
+                    placeholder-text: "22025";
+                    text <=> Editor.deck-ccli;
+                    accepted(text) => { Editor.set-deck-info(2, text); }
+                    changed has-focus => {
+                        if (!self.has-focus) {
+                            Editor.set-deck-info(2, self.text);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

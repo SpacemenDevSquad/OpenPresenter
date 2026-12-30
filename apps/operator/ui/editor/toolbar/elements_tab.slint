@@ -1,4 +1,4 @@
-// The toolbar's Slide tab: adding elements, and changing the selected ones.
+// The toolbar's Elements tab: adding elements, and changing the selected ones.
 // Only the sections that fit what is selected show.
 
 import { ScrollView } from "std-widgets.slint";
@@ -16,13 +16,11 @@ import { ElementList } from "element_list.slint";
 import { LiveAudioSection, LiveInputSection, LiveScreenSection, LiveVideoSection } from "live_input.slint";
 import { MediaSection } from "media.slint";
 import { Divider } from "sections.slint";
-import { SlideLabelSection } from "slide_label.slint";
-import { SlideTransitionSection } from "slide_transition.slint";
 import { FontSection, LayoutSection } from "text.slint";
 import { LetterOutlineSection, ShadowSection } from "text_effects.slint";
 
-export component SlideTab inherits ScrollView {
-    // On the Overlays tab: no Deck tab or slide label (ADR-0010).
+export component ElementsTab inherits ScrollView {
+    // On the Overlays tab: no Slides tab (ADR-0010).
     in property <bool> overlays-mode;
     // The editor's keys should work again.
     callback focus-keys();
@@ -35,11 +33,9 @@ export component SlideTab inherits ScrollView {
 
         // ----- the prop's or theme's name and shape (Overlays tab) -----
         if root.overlays-mode && Editor.current-design >= 0: DesignSection {}
-        // ----- this slide's section label -----
-        if Editor.current-slide >= 0 && !root.overlays-mode: SlideLabelSection {}
-        // ----- its own transition -----
-        if Editor.current-slide >= 0 && !root.overlays-mode: SlideTransitionSection {}
-        if Editor.current-slide < 0: Rectangle { height: 16px; }
+        // Room below the Slides | Elements switch (the design's section
+        // has its own).
+        if !(root.overlays-mode && Editor.current-design >= 0): Rectangle { height: 16px; }
 
         if Editor.current-slide >= 0: ElementList {
             focus-keys => { root.focus-keys(); }

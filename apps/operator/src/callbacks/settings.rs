@@ -8,6 +8,20 @@ use crate::ui::{self, AppWindow};
 use slint::ComponentHandle;
 
 pub(super) fn connect(ui: &AppWindow) {
+    let search = ui.global::<ui::SettingsSearch>();
+    let weak = ui.as_weak();
+    search.on_search(move |query| {
+        if let Some(ui) = weak.upgrade() {
+            crate::settings_search::show_results(&ui, &query);
+        }
+    });
+    let weak = ui.as_weak();
+    search.on_choose(move |index| {
+        if let Some(ui) = weak.upgrade() {
+            let query = ui.global::<ui::SettingsSearch>().get_query();
+            crate::settings_search::go_to(&ui, &query, index);
+        }
+    });
     let deck_settings = ui.global::<ui::DeckSettings>();
     deck_settings.on_shown(|| with_controller(|c| c.deck_settings_shown()));
     deck_settings.on_set_ccli_license(|text| with_controller(|c| c.set_ccli_license_text(&text)));

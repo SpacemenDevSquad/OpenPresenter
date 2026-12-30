@@ -2,6 +2,7 @@ import { ThemeButton } from "../controls/buttons.slint";
 import { TextField } from "../controls/text_field.slint";
 import { Theme } from "../theme/theme.slint";
 import { VideoOptions } from "video.slint";
+import { Findable } from "search.slint";
 
 // Settings → Media: the folders of pictures (ADR-0009), videos (ADR-0011),
 // sounds (ADR-0012), fonts that came inside files (ADR-0002) and Bible
@@ -84,10 +85,13 @@ export component MediaOptions inherits VerticalLayout {
     }
     VideoOptions {}
     Rectangle { height: 10px; }
-    Text {
-        text: "Media folders";
-        font-weight: 600;
-        color: Theme.text;
+    Findable {
+        key: "media.folders";
+        Text {
+            text: "Media folders";
+            font-weight: 600;
+            color: Theme.text;
+        }
     }
     Text {
         text: "Files stay until purged, since a saved playlist may still use one.";
@@ -135,29 +139,32 @@ export component MediaOptions inherits VerticalLayout {
     }
     // Lined up with the folders above: the label over their name and
     // size, the field under the Open buttons, Get a Key… under Purge.
-    HorizontalLayout {
-        spacing: 10px;
-        alignment: start;
-        Text {
-            width: 158px;
-            text: "YouVersion API key";
-            color: Theme.text;
-            vertical-alignment: center;
-        }
-        TextField {
-            width: 170px;
-            text <=> MediaSettings.youversion-key;
-            placeholder-text: "None";
-            accepted(text) => { MediaSettings.set-youversion-key(text); }
-            changed has-focus => {
-                if !self.has-focus {
-                    MediaSettings.set-youversion-key(self.text);
+    Findable {
+        key: "media.youversion";
+        HorizontalLayout {
+            spacing: 10px;
+            alignment: start;
+            Text {
+                width: 158px;
+                text: "YouVersion API key";
+                color: Theme.text;
+                vertical-alignment: center;
+            }
+            TextField {
+                width: 170px;
+                text <=> MediaSettings.youversion-key;
+                placeholder-text: "None";
+                accepted(text) => { MediaSettings.set-youversion-key(text); }
+                changed has-focus => {
+                    if !self.has-focus {
+                        MediaSettings.set-youversion-key(self.text);
+                    }
                 }
             }
-        }
-        FolderButton {
-            text: "Get a Key…";
-            clicked => { MediaSettings.get-youversion-key(); }
+            FolderButton {
+                text: "Get a Key…";
+                clicked => { MediaSettings.get-youversion-key(); }
+            }
         }
     }
     // Apart from the key: these download, and YouVersion is internet only.
@@ -171,9 +178,12 @@ export component MediaOptions inherits VerticalLayout {
             color: Theme.text;
             vertical-alignment: center;
         }
-        FolderButton {
-            text: "Download Translation…";
-            clicked => { MediaSettings.download-translation(); }
+        Findable {
+            key: "media.translations";
+            FolderButton {
+                text: "Download Translation…";
+                clicked => { MediaSettings.download-translation(); }
+            }
         }
     }
 }

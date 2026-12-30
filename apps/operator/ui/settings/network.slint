@@ -4,6 +4,7 @@
 import { CheckBox } from "../controls/check_box.slint";
 import { TextField } from "../controls/text_field.slint";
 import { Theme } from "../theme/theme.slint";
+import { Findable } from "search.slint";
 
 // A paired device, or one pairing now (`pairing-code` "123-456", and its
 // `connection` to stop it with; `id` is unused).
@@ -82,30 +83,36 @@ export component NetworkOptions inherits VerticalLayout {
         font-weight: 600;
         color: Theme.text;
     }
-    CheckBox {
-        text: "Listen on the network";
-        checked <=> NetworkSettings.listening;
-        enabled: !NetworkSettings.paused;
-        toggled => { NetworkSettings.set-listening(self.checked); }
-    }
-    HorizontalLayout {
-        spacing: 12px;
-        alignment: start;
-        Text {
-            text: "Port";
-            color: Theme.text;
-            vertical-alignment: center;
-            width: 120px;
+    Findable {
+        key: "network.listen";
+        CheckBox {
+            text: "Listen on the network";
+            checked <=> NetworkSettings.listening;
+            enabled: !NetworkSettings.paused;
+            toggled => { NetworkSettings.set-listening(self.checked); }
         }
-        TextField {
-            width: 160px;
-            text <=> NetworkSettings.port;
-            enabled: !NetworkSettings.locked;
-            input-type: number;
-            accepted(text) => { NetworkSettings.set-port(text); }
-            changed has-focus => {
-                if !self.has-focus {
-                    NetworkSettings.set-port(self.text);
+    }
+    Findable {
+        key: "network.port";
+        HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            Text {
+                text: "Port";
+                color: Theme.text;
+                vertical-alignment: center;
+                width: 120px;
+            }
+            TextField {
+                width: 160px;
+                text <=> NetworkSettings.port;
+                enabled: !NetworkSettings.locked;
+                input-type: number;
+                accepted(text) => { NetworkSettings.set-port(text); }
+                changed has-focus => {
+                    if !self.has-focus {
+                        NetworkSettings.set-port(self.text);
+                    }
                 }
             }
         }

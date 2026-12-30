@@ -18,7 +18,7 @@ import { EditorToolbar } from "toolbar/toolbar.slint";
 export component SlideEditor inherits Rectangle {
     in property <[ItemData]> items;
     // The Overlays tab: the left sidebar lists props and themes, and the
-    // toolbar has no Deck tab or slide label (ADR-0010).
+    // toolbar has no Slides tab or slide label (ADR-0010).
     in property <bool> overlays-mode;
     init => { Editor.opened(root.overlays-mode); }
     property <int> return-keys: Navigation.return-keys;

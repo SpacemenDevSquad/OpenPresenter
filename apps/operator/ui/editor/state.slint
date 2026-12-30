@@ -164,7 +164,7 @@ export global Editor {
     callback step-prop-transition-time(int);
     callback set-prop-direction(int);
     // A screen's own transition for every slide change on its displays
-    // (ADR-0010), in the Deck tab's numbers, and whether it has one.
+    // (ADR-0010), in the Slides tab's numbers, and whether it has one.
     in-out property <bool> screen-transition-on;
     in-out property <int> screen-transition: 1;
     in-out property <string> screen-transition-time: "0.5";
@@ -174,7 +174,7 @@ export global Editor {
     callback set-screen-transition-time(string);
     callback step-screen-transition-time(int);
     callback set-screen-direction(int);
-    // The edited deck (the Deck tab).
+    // The edited deck (the Slides tab).
     in-out property <string> deck-title;
     // Its transition (ADR-0005): the kind (0 None, 1 Fade, 2 Card,
     // 3 Wipe, 4 Block, 5 Push), the time in seconds as text, and the
@@ -183,7 +183,7 @@ export global Editor {
     in-out property <string> deck-transition-time: "0.5";
     in-out property <int> deck-direction: 0;
     // The edited slide's own transition, in the same numbers, and whether
-    // it has one (the Slide tab).
+    // it has one (the Slides tab).
     in-out property <bool> slide-transition-on;
     in-out property <int> slide-transition: 0;
     in-out property <string> slide-transition-time: "0.5";
@@ -375,7 +375,7 @@ export global Editor {
     callback set-slide-label(string);
     callback set-slide-label-color(color);
     callback set-slide-label-hex(string);
-    // The Deck tab's transition: a kind or direction chosen, or seconds
+    // The Slides tab's transition: a kind or direction chosen, or seconds
     // typed into its time.
     callback set-deck-transition(int);
     callback set-deck-transition-time(string);

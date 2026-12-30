@@ -7,6 +7,7 @@ import { MacroIcon } from "../macros/symbols.slint";
 import { Theme } from "../theme/theme.slint";
 import { Navigation } from "../window/navigation.slint";
 import { Commands } from "commands.slint";
+import { Findable, SearchScroll, SettingsSearch } from "search.slint";
 
 // Every command and its key.
 component CommandKeys inherits VerticalLayout {
@@ -31,29 +32,32 @@ component CommandKeys inherits VerticalLayout {
             font-weight: 600;
             color: Theme.text;
         }
-        HorizontalLayout {
-            spacing: 10px;
-            alignment: start;
-            Text {
-                width: 230px;
-                text: row.name;
-                color: Theme.text;
-                overflow: elide;
-                vertical-alignment: center;
-            }
-            ThemeButton {
-                width: 140px;
-                primary: row.recording;
-                text: row.recording ? "Press keys…" : row.keys == "" ? "None" : row.keys;
-                clicked => { Commands.record(index); }
-            }
-            if row.keys != "" && !row.recording: ThemeButton {
-                text: "Clear";
-                clicked => { Commands.clear(index); }
-            }
-            if row.changed && !row.recording: ThemeButton {
-                text: "Default";
-                clicked => { Commands.reset(index); }
+        Findable {
+            key: "command." + row.name;
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: start;
+                Text {
+                    width: 230px;
+                    text: row.name;
+                    color: Theme.text;
+                    overflow: elide;
+                    vertical-alignment: center;
+                }
+                ThemeButton {
+                    width: 140px;
+                    primary: row.recording;
+                    text: row.recording ? "Press keys…" : row.keys == "" ? "None" : row.keys;
+                    clicked => { Commands.record(index); }
+                }
+                if row.keys != "" && !row.recording: ThemeButton {
+                    text: "Clear";
+                    clicked => { Commands.clear(index); }
+                }
+                if row.changed && !row.recording: ThemeButton {
+                    text: "Default";
+                    clicked => { Commands.reset(index); }
+                }
             }
         }
         if row.note != "": Text {
@@ -69,11 +73,14 @@ component MacroKeys inherits VerticalLayout {
     padding: 22px;
     spacing: 10px;
     alignment: start;
-    Text {
-        text: "Macros";
-        font-size: 18px;
-        font-weight: 600;
-        color: Theme.text;
+    Findable {
+        key: "hotkeys.macros";
+        Text {
+            text: "Macros";
+            font-size: 18px;
+            font-weight: 600;
+            color: Theme.text;
+        }
     }
     Text {
         text: "Run a macro with a key, even while another app is in front. Click a key field, then press the keys (Esc cancels).";
@@ -129,6 +136,10 @@ export component HotkeysPage inherits ScrollView {
     }
     init => {
         self.content-y = -Math.min(self.target, Math.max(0px, self.content-height - self.visible-height));
+    }
+    property <int> revealed: SettingsSearch.revealed;
+    changed revealed => {
+        self.content-y = SearchScroll.content-y(self.content-y, self.absolute-position.y, self.visible-height, self.content-height);
     }
     VerticalLayout {
         alignment: start;

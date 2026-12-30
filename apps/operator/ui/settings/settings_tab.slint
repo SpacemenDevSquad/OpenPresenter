@@ -8,6 +8,7 @@ import { ConfigurationPage } from "configuration.slint";
 import { CreditsPage } from "credits.slint";
 import { ConnectionsPage } from "connections.slint";
 import { HotkeysPage } from "hotkeys.slint";
+import { SettingsSearch, SettingsSearchBar } from "search.slint";
 
 // A section name under a Settings category: jumps to that section.
 component SidebarLink inherits Rectangle {
@@ -42,6 +43,11 @@ component SettingsSidebar inherits Panel {
             padding-bottom: 4px;
             spacing: 4px;
             alignment: start;
+            SettingsSearchBar {}
+            Rectangle { height: 6px; }
+            // While searching, the results take the sections' place.
+            if SettingsSearch.query == "": VerticalLayout {
+            spacing: 4px;
             SidebarEntry {
                 text: "Configuration";
                 active: Navigation.settings-page == 1;
@@ -79,6 +85,7 @@ component SettingsSidebar inherits Panel {
                 text: "Credits";
                 active: Navigation.settings-page == 3;
                 clicked => { Navigation.settings-page = 3; }
+            }
             }
         }
     }

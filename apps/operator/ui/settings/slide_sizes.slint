@@ -4,6 +4,7 @@
 import { ThemeButton } from "../controls/buttons.slint";
 import { TimerButton } from "../show/timers.slint";
 import { Theme } from "../theme/theme.slint";
+import { Findable } from "search.slint";
 
 // One of the user's slide sizes: its ratio and its size in slide pixels.
 export struct CustomSize {
@@ -39,10 +40,13 @@ export global SlideSizes {
 // a button above it that opens the Create New Ratio dialog.
 export component CustomSizeOptions inherits VerticalLayout {
     spacing: 10px;
-    Text {
-        text: "Custom aspect ratios";
-        font-weight: 600;
-        color: Theme.text;
+    Findable {
+        key: "deck.custom-sizes";
+        Text {
+            text: "Custom aspect ratios";
+            font-weight: 600;
+            color: Theme.text;
+        }
     }
     HorizontalLayout {
         alignment: start;

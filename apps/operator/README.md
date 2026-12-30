@@ -16,6 +16,8 @@ The window people work in: it builds presentations and playlists, edits slides a
 | [`src/messages/linux.rs`](src/messages/linux.rs) | Linux: shows messages one at a time in the window's own dialog, or in a window of their own before it opens. |
 | [`src/messages/look.rs`](src/messages/look.rs) | Windows: gives the dialogs crate the UI theme's colors and font. |
 | [`src/hotkeys.rs`](src/hotkeys.rs) | Registers the keys that run macros, even while another app is in front. |
+| [`src/settings_search/mod.rs`](src/settings_search/mod.rs) | Settings' search bar: finding a setting by name, and going to it, scrolled into view and highlighted. |
+| [`src/settings_search/entries.rs`](src/settings_search/entries.rs) | Every setting the search finds, and where it is. |
 | [`src/credits/mod.rs`](src/credits/mod.rs) | Lists the projects and fonts shown in Settings → Credits, with their licenses, under their headings. |
 | [`src/credits/libraries.rs`](src/credits/libraries.rs) | The libraries that draw, read and save. |
 | [`src/credits/app.rs`](src/credits/app.rs) | The libraries for the rest of the app, and for the network. |
@@ -110,6 +112,7 @@ The slide editor: choosing, moving, drawing and typing in what is on a slide, an
 | [`src/controller/editor/adding.rs`](src/controller/editor/adding.rs) | Adds elements to a slide. |
 | [`src/controller/editor/selection.rs`](src/controller/editor/selection.rs) | Selects elements, one or several. |
 | [`src/controller/editor/slide_transition.rs`](src/controller/editor/slide_transition.rs) | A slide's own transition, instead of its deck's. |
+| [`src/controller/editor/slide_actions.rs`](src/controller/editor/slide_actions.rs) | The Slides tab's Slide Actions: adding, changing and removing a slide's triggers, and showing them. |
 | [`src/controller/editor/moving.rs`](src/controller/editor/moving.rs) | Moves elements, by dragging or with the keys. |
 | [`src/controller/editor/resizing.rs`](src/controller/editor/resizing.rs) | Resizes elements, by their handles or by typing a size. |
 | [`src/controller/editor/rotating.rs`](src/controller/editor/rotating.rs) | Turns elements. |
@@ -192,6 +195,7 @@ Making macros out of blocks, and running them, in the window. The blocks themsel
 | [`src/controller/macros/hotkeys.rs`](src/controller/macros/hotkeys.rs) | Sets a hotkey for each macro. |
 | [`src/controller/macros/running.rs`](src/controller/macros/running.rs) | Runs macros, with their variables and "When it changes" stacks. |
 | [`src/controller/macros/performing.rs`](src/controller/macros/performing.rs) | Carries out what a running macro asks for. |
+| [`src/controller/macros/slide_actions.rs`](src/controller/macros/slide_actions.rs) | Runs a slide's actions when a different slide goes live. |
 | [`src/controller/macros/timers/mod.rs`](src/controller/macros/timers/mod.rs) | What timer blocks do to the Show tab's timers, their "When timer ends" stacks, and the text boxes showing a timer. |
 
 ## `src/controller/quick_timers/`
@@ -517,16 +521,17 @@ The settings at the right of the editor.
 
 | File | What it does |
 |---|---|
-| [`ui/editor/toolbar/toolbar.slint`](ui/editor/toolbar/toolbar.slint) | The toolbar, with its Deck and Slide tabs. |
-| [`ui/editor/toolbar/deck_tab.slint`](ui/editor/toolbar/deck_tab.slint) | The Deck tab: the transition, size and song details of the whole deck. |
-| [`ui/editor/toolbar/slide_tab.slint`](ui/editor/toolbar/slide_tab.slint) | The Slide tab: only the sections that fit what is selected. |
+| [`ui/editor/toolbar/toolbar.slint`](ui/editor/toolbar/toolbar.slint) | The toolbar, with its Slides and Elements tabs. |
+| [`ui/editor/toolbar/slides_tab.slint`](ui/editor/toolbar/slides_tab.slint) | The Slides tab: the deck's name, size and song details, and the edited slide's label, transition and actions. |
+| [`ui/editor/toolbar/elements_tab.slint`](ui/editor/toolbar/elements_tab.slint) | The Elements tab: only the sections that fit what is selected. |
 | [`ui/editor/toolbar/sections.slint`](ui/editor/toolbar/sections.slint) | The frame and rows every section is made of. |
 | [`ui/editor/toolbar/buttons.slint`](ui/editor/toolbar/buttons.slint) | Small picture buttons for alignment, layers and locking. |
 | [`ui/editor/toolbar/add_element.slint`](ui/editor/toolbar/add_element.slint) | The Add Element button and its pop-out. |
 | [`ui/editor/toolbar/element_icon.slint`](ui/editor/toolbar/element_icon.slint) | The symbols of the elements. |
 | [`ui/editor/toolbar/element_list.slint`](ui/editor/toolbar/element_list.slint) | The list of elements, front first. |
 | [`ui/editor/toolbar/slide_label.slint`](ui/editor/toolbar/slide_label.slint) | The slide's section label. |
-| [`ui/editor/toolbar/slide_transition.slint`](ui/editor/toolbar/slide_transition.slint) | The slide's own transition, when it overrides the deck's. |
+| [`ui/editor/toolbar/transition.slint`](ui/editor/toolbar/transition.slint) | The deck's transition, and the slide's own when it overrides it. |
+| [`ui/editor/toolbar/slide_actions.slint`](ui/editor/toolbar/slide_actions.slint) | The slide's actions: + Add Trigger and its pop-out, and the list of triggers. |
 | [`ui/editor/toolbar/text.slint`](ui/editor/toolbar/text.slint) | The settings of a text box. |
 | [`ui/editor/toolbar/text_effects.slint`](ui/editor/toolbar/text_effects.slint) | The outline and shadow of letters. |
 | [`ui/editor/toolbar/font_pickers.slint`](ui/editor/toolbar/font_pickers.slint) | Chooses a font and its weight. |
@@ -589,6 +594,7 @@ The Settings tab, one file for each page or section.
 | File | What it does |
 |---|---|
 | [`ui/settings/settings_tab.slint`](ui/settings/settings_tab.slint) | The sidebar, and the page that is open. |
+| [`ui/settings/search.slint`](ui/settings/search.slint) | The search bar and its results, and `Findable`, which marks a setting to go to. |
 | [`ui/settings/configuration.slint`](ui/settings/configuration.slint) | The Configuration page, which holds most sections below. |
 | [`ui/settings/connections.slint`](ui/settings/connections.slint) | The Connections page: displays, networking and remote control, with the sidebar's jumps. |
 | [`ui/settings/displays.slint`](ui/settings/displays.slint) | The Displays section, its displays in a box that scrolls. |

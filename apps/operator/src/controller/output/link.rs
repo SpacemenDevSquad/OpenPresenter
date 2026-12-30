@@ -32,6 +32,7 @@ impl Controller {
             LinkEvent::Event(Event::LiveChanged(_)) if self.is_mirror() => {}
             LinkEvent::Event(Event::LiveChanged(live)) => {
                 self.live = live;
+                self.live_slide_moved();
                 self.mirroring_live_changed();
                 self.show_live();
                 // Converted videos' copies go once off screen (ADR-0011).
@@ -76,6 +77,7 @@ impl Controller {
             // over what's on screen.
             self.adopt(&state.name, state.presentation);
             self.live = state.live;
+            self.note_live_slide();
             self.show_live();
         } else if first_connection && self.reopen_last_file() {
             // The playlist open when OpenPresenter quit (ADR-0004).

@@ -30,6 +30,7 @@ mod hotkeys;
 mod messages;
 mod opening;
 mod previews;
+mod settings_search;
 mod startup;
 #[cfg(test)]
 #[path = "../tests/unit/ui/mod.rs"]

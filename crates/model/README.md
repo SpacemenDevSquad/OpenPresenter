@@ -17,6 +17,7 @@ The plain data that everything else is built on: slides and what is on them, pre
 | [`src/stored_media.rs`](src/stored_media.rs) | A stored picture, video or sound, named by a fingerprint of its contents. |
 | [`src/tag.rs`](src/tag.rs) | The names items, slides and elements have while open, never saved, and giving copies names of their own (ADR-0024). |
 | [`src/slides/slide.rs`](src/slides/slide.rs) | A slide: made from text, split, joined and resized, and the transition into it. |
+| [`src/slides/actions.rs`](src/slides/actions.rs) | What a slide does when it goes live: run a macro, show or hide a prop, start, stop or reset a timer. |
 | [`src/slides/labels.rs`](src/slides/labels.rs) | Slide labels such as Verse 1, the sections they make, and their colors. |
 | [`src/text/text_box.rs`](src/text/text_box.rs) | A text box and the text in it: typing, splitting and joining. |
 | [`src/text/style.rs`](src/text/style.rs) | How text looks: font, size, color, raised or lowered, alignment and line spacing. |

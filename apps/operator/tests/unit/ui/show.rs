@@ -270,3 +270,37 @@ fn the_empty_grid_text_stays_inside_the_grid_in_the_smallest_window() {
         grid_x + grid_width
     );
 }
+
+#[test]
+fn slides_with_actions_show_the_macros_symbol_in_the_corner() {
+    use i_slint_backend_testing::ElementHandle;
+    let ui = window(1400.0, 900.0);
+    let slides: Vec<_> = (0..3)
+        .map(|index| SlideData {
+            index,
+            has_actions: index != 1,
+            ..Default::default()
+        })
+        .collect();
+    let item = ItemData {
+        slides: Rc::new(VecModel::from(slides)).into(),
+        ..Default::default()
+    };
+    let show = ui.global::<ui::Show>();
+    show.set_items(Rc::new(VecModel::from(vec![item])).into());
+    ui.show().expect("shows");
+    wait(50);
+    let cards: Vec<_> = ElementHandle::find_by_element_type_name(&ui, "SlideCard").collect();
+    let symbols: Vec<_> = ElementHandle::find_by_accessible_label(&ui, "Slide actions").collect();
+    assert_eq!(symbols.len(), 2, "only slides with actions");
+    for (card, symbol) in [(&cards[0], &symbols[0]), (&cards[2], &symbols[1])] {
+        assert!(
+            symbol.absolute_position().x - card.absolute_position().x < 10.0,
+            "in the left corner"
+        );
+        assert!(
+            symbol.absolute_position().y - card.absolute_position().y < 10.0,
+            "at the top"
+        );
+    }
+}

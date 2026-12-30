@@ -1,10 +1,10 @@
 //! Choosing a deck's transition (ADR-0005): its kind, time and direction,
-//! the same way on the Edit view's Deck tab and Settings → Deck.
+//! the same way on the Edit view's Slides tab and Settings → Deck.
 
 use crate::controller::settings::deck_defaults::{format_seconds, parse_seconds};
 use model::{Direction, MAX_FADE_MS, Transition, TransitionKind};
 
-/// A change to a transition, from the Edit view's Deck tab or Settings →
+/// A change to a transition, from the Edit view's Slides tab or Settings →
 /// Deck (ADR-0005).
 #[derive(Debug, Clone, PartialEq)]
 pub enum TransitionChange {
